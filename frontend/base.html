@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>kPMS | {% block title %}{% endblock %}</title>
+    <link rel="icon" type="image/png" href="/static/ka.png">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg-dark: #f1f5f9;
+            --bg-sidebar: #ffffff;
+            --bg-card: rgba(255, 255, 255, 0.85);
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --success: #10b981;
+            --danger: #ef4444;
+            --glass-border: rgba(0, 0, 0, 0.08);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 260px;
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--glass-border);
+            display: flex;
+            flex-direction: column;
+            padding: 2rem 1.5rem;
+            position: fixed;
+            height: 100vh;
+            transition: width 0.3s ease;
+            overflow-y: auto;
+            overflow-x: hidden;
+            z-index: 100;
+        }
+
+        .sidebar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .sidebar::-webkit-scrollbar-thumb {
+            background: rgba(0,0,0,0.1);
+            border-radius: 4px;
+        }
+
+        .sidebar.collapsed {
+            width: 80px;
+            padding: 2rem 0.5rem;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding-left: 0.25rem;
+            margin-bottom: 1.5rem;
+            color: #1e3a8a;
+            cursor: pointer;
+            transition: transform 0.2s;
+            white-space: nowrap;
+        }
+        
+        .sidebar.collapsed .logo {
+            padding-left: 0;
+            justify-content: center;
+        }
+        
+        .logo:hover {
+            transform: scale(1.05);
+        }
+
+        .logo-text {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .sidebar.collapsed .logo .logo-text {
+            display: none;
+        }
+
+        .sidebar-divider {
+            height: 1px;
+            background: #e2e8f0;
+            margin: 0 -1.5rem 1.5rem -1.5rem;
+        }
+
+        .nav-section-title {
+            font-size: 0.85rem;
+            font-weight: 900;
+            color: #1e3a8a;
+            margin-bottom: 1rem;
+            letter-spacing: 1px;
+        }
+
+        .nav-group-title {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-size: 1rem;
+            font-weight: 900;
+            color: #2563eb;
+            margin-bottom: 0rem;
+            margin-top: 1rem;
+        }
+
+        .nav-group-title i {
+            width: 24px;
+            text-align: center;
+        }
+
+        nav {
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+        }
+
+        nav a {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            color: #64748b;
+            text-decoration: none;
+            padding: 0.7rem 1rem 0.7rem 1.25rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .sidebar.collapsed nav a {
+            padding: 0.85rem;
+            justify-content: center;
+        }
+
+        .sidebar.collapsed nav a span,
+        .sidebar.collapsed .nav-section-title,
+        .sidebar.collapsed .nav-group-title span,
+        .sidebar.collapsed .sidebar-divider {
+            display: none;
+        }
+        
+        .sidebar.collapsed .nav-group-title {
+            justify-content: center;
+        }
+
+        nav a i {
+            font-size: 1.1rem;
+            width: 24px;
+            text-align: center;
+            transition: all 0.2s ease;
+            margin: 0;
+        }
+
+        nav a:hover {
+            background: #f8fafc;
+            color: #0ea5e9;
+        }
+
+        nav a.active {
+            background: #e0f2fe;
+            color: #0284c7;
+        }
+        
+        nav a:hover i {
+            transform: scale(1.1);
+        }
+
+        /* Main Content */
+        .main-container {
+            margin-left: 260px;
+            flex: 1;
+            padding: 2.5rem;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.1) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(16, 185, 129, 0.05) 0px, transparent 50%);
+            transition: margin-left 0.3s ease;
+        }
+
+        .main-container.expanded {
+            margin-left: 80px;
+        }
+
+        header {
+            margin-bottom: 2.5rem;
+        }
+
+        .card {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 1rem;
+            padding: 1.5rem;
+        }
+
+        button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 0.5rem;
+            padding: 0.75rem 1.5rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        {% block extra_css %}{% endblock %}
+    </style>
+</head>
+<body>
+    <aside class="sidebar" id="app-sidebar">
+        <div class="logo" onclick="toggleSidebar()" title="Toggle Menu">
+            <img src="/static/ka.png" alt="kPMS Logo" style="width: 48px; height: 48px; object-fit: contain;">
+            <div class="logo-text">
+                <span style="font-size: 1.5rem; font-weight: 900; line-height: 1.1;">kPMS</span>
+                <span style="font-size: 0.75rem; color: #94a3b8; font-weight: 700; margin-top: 0.2rem; letter-spacing: 0.5px;">v1.0.0</span>
+            </div>
+        </div>
+        
+        <div class="sidebar-divider"></div>
+        
+        <div class="nav-section-title">ANALYTICS</div>
+        
+        
+
+        <div class="nav-group">
+            <div class="nav-group-title"><i class="fa-solid fa-microscope"></i> <span>IPQC</span></div>
+            <nav>
+                <a href="/ipqc/data" id="nav-ipqc-data" title="IPQC Data"><i class="fa-solid fa-database"></i><span>Data</span></a>
+                <a href="/ipqc/report" id="nav-ipqc-dashboard" title="IPQC Dashboard"><i class="fa-solid fa-chart-line"></i><span>Dashboard</span></a>
+            </nav>
+        </div>
+
+        <div class="nav-group">
+            <div class="nav-group-title"><i class="fa-solid fa-clipboard-check"></i> <span>OBA/OQC</span></div>
+            <nav>
+                <a href="/oba/data" id="nav-oba-data" title="OBA Data"><i class="fa-solid fa-database"></i><span>Data</span></a>
+                <a href="/oba/report" id="nav-oba-dashboard" title="OBA Dashboard"><i class="fa-solid fa-chart-line"></i><span>Dashboard</span></a>
+            </nav>
+        </div>
+    </aside>
+
+    <main class="main-container" id="main-content">
+        <header>
+            <h1>{% block header %}{% endblock %}</h1>
+        </header>
+        
+        {% block content %}{% endblock %}
+    </main>
+
+    <script>
+        const path = window.location.pathname;
+        if (path === '/ipqc/data') document.getElementById('nav-ipqc-data').classList.add('active');
+        if (path === '/ipqc/report') document.getElementById('nav-ipqc-dashboard').classList.add('active');
+        if (path === '/oba/data') { const el = document.getElementById('nav-oba-data'); if(el) el.classList.add('active'); }
+        if (path === '/oba/report') { const el = document.getElementById('nav-oba-dashboard'); if(el) el.classList.add('active'); }
+
+        // Sidebar toggle logic
+        const sidebar = document.getElementById('app-sidebar');
+        const mainContent = document.getElementById('main-content');
+        
+        function toggleSidebar() {
+            sidebar.classList.toggle('collapsed');
+            mainContent.classList.toggle('expanded');
+            
+            // Save state to localStorage
+            const isCollapsed = sidebar.classList.contains('collapsed');
+            localStorage.setItem('sidebarCollapsed', isCollapsed);
+        }
+
+        // Restore state on load
+        document.addEventListener("DOMContentLoaded", () => {
+            if (localStorage.getItem('sidebarCollapsed') === 'true') {
+                sidebar.classList.add('collapsed');
+                mainContent.classList.add('expanded');
+            }
+        });
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

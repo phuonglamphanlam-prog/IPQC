@@ -1,0 +1,704 @@
+{% extends "base.html" %}
+
+{% block title %}OBA Data Entry{% endblock %}
+
+{% block header %}OBA Data Entry & AQL Evaluation{% endblock %}
+
+{% block extra_css %}
+    :root {
+        --primary: #4f46e5;
+        --danger: #ef4444;
+        --success: #10b981;
+    }
+    header { display: none !important; }
+    .tabs { display: flex; gap: 0.3rem; margin-bottom: 0.8rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.3rem; }
+    .tab-btn { background: transparent; color: #64748b; padding: 0.3rem 0.8rem; border-radius: 0.4rem; font-weight: 600; cursor: pointer; transition: all 0.2s; border: none; font-size: 0.8rem; }
+    .tab-btn:hover { background: #f1f5f9; color: #1e293b; }
+    .tab-btn.active { background: var(--primary); color: white; }
+    
+    .history-card {
+        background: white; border-radius: 1rem; padding: 1.5rem; border: 1px solid #e2e8f0;
+        box-shadow: 0 10px 30px -10px rgba(0,0,0,0.1); width: 100%;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    th { background: #f8fafc; padding: 0.75rem; text-align: left; font-weight: 600; color: #475569; border-bottom: 2px solid #e2e8f0; font-size: 0.8rem; text-transform: uppercase; }
+    td { padding: 0.75rem; border-bottom: 1px solid #e2e8f0; color: #334155; font-size: 0.85rem; }
+    tr:hover { background: #f8fafc; }
+    .status-pass { background: #dcfce7; color: #166534; padding: 0.2rem 0.5rem; border-radius: 1rem; font-size: 0.75rem; font-weight: 600; }
+    .status-fail { background: #fee2e2; color: #991b1b; padding: 0.2rem 0.5rem; border-radius: 1rem; font-size: 0.75rem; font-weight: 600; }
+{% endblock %}
+
+{% block content %}
+<div class="tabs">
+    <button class="tab-btn active" id="btn-tab-entry" onclick="switchTab('entry')"><i class="fa-solid fa-pen-to-square"></i> Data Entry</button>
+    <button class="tab-btn" id="btn-tab-history" onclick="switchTab('history')"><i class="fa-solid fa-list-ol"></i> History List</button>
+</div>
+
+<div id="tab-entry">
+<div class="oba-container" style="display: flex; gap: 1.5rem; max-width: 1300px; margin: 0 auto; align-items: flex-start; padding-top: 0.5rem;">
+    <!-- LEFT COLUMN: FORM -->
+    <div class="card form-card" style="flex: 1; padding: 1rem;">
+        <h2 style="margin-bottom: 0.5rem; color: #1e293b; font-size: 1.25rem;"><i class="fa-solid fa-pen-to-square" style="color: #4f46e5; margin-right: 8px;"></i> OBA Data Entry & AQL Evaluation</h2>
+        <form id="obaForm" style="display: flex; flex-direction: column; gap: 0.35rem;">
+            <div style="display: flex; gap: 0.5rem;">
+                <div style="flex: 2;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 0.1rem; font-size: 0.85rem; color: #475569;">Inspector Name</label>
+                    <input type="text" id="inspector" required style="width: 100%; padding: 0.25rem 0.4rem; border-radius: 6px; border: 1px solid #cbd5e1; outline: none;">
+                </div>
+                <div style="flex: 1;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 0.1rem; font-size: 0.85rem; color: #475569;">Date</label>
+                    <input type="date" id="inspDate" required style="width: 100%; padding: 0.25rem 0.4rem; border-radius: 6px; border: 1px solid #cbd5e1; outline: none; background: white;">
+                </div>
+                <div style="flex: 1;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 0.1rem; font-size: 0.85rem; color: #475569;">Process</label>
+                    <select id="process" style="width: 100%; padding: 0.25rem 0.4rem; border-radius: 6px; border: 1px solid #cbd5e1; outline: none; background: white;">
+                        <option value="OBA">OBA</option>
+                        <option value="OQC">OQC</option>
+                    </select>
+                </div>
+            </div>
+            <div style="display: flex; gap: 0.5rem;">
+                <div style="flex: 2;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 0.1rem; font-size: 0.85rem; color: #475569;">Lot ID</label>
+                    <input type="text" id="lotId" required style="width: 100%; padding: 0.25rem 0.4rem; border-radius: 6px; border: 1px solid #cbd5e1; outline: none;">
+                </div>
+                <div style="flex: 1;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 0.1rem; font-size: 0.85rem; color: #475569;">Customer</label>
+                    <input list="customerList" id="customer" value="Hi-p" style="width: 100%; padding: 0.25rem 0.4rem; border-radius: 6px; border: 1px solid #cbd5e1; outline: none; background: white;" autocomplete="off" placeholder="Chọn hoặc nhập...">
+                    <datalist id="customerList">
+                        <option value="Hi-p"></option>
+                        <option value="JGP"></option>
+                    </datalist>
+                </div>
+                <div style="flex: 1;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 0.1rem; font-size: 0.85rem; color: #475569;">Delivery Date</label>
+                    <input type="date" id="deliveryDate" required style="width: 100%; padding: 0.25rem 0.4rem; border-radius: 6px; border: 1px solid #cbd5e1; outline: none; background: white;">
+                </div>
+            </div>
+            <div style="display: flex; gap: 0.5rem;">
+                <div style="flex: 1;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 0.1rem; font-size: 0.85rem; color: #475569;">Quantity Lot</label>
+                    <input type="text" id="lotQty" required style="width: 100%; padding: 0.25rem 0.4rem; border-radius: 6px; border: 1px solid #cbd5e1; outline: none;">
+                </div>
+                <div style="flex: 1;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 0.1rem; font-size: 0.85rem; color: #475569;">Inspection Level</label>
+                    <select id="inspLevel" style="width: 100%; padding: 0.25rem 0.4rem; border-radius: 6px; border: 1px solid #cbd5e1; outline: none; background: white;">
+                        <option value="I">I</option>
+                        <option value="II" selected>II</option>
+                        <option value="III">III</option>
+                        <option value="S1">S1</option>
+                        <option value="S2">S2</option>
+                        <option value="S3">S3</option>
+                        <option value="S4">S4</option>
+                    </select>
+                </div>
+            </div>
+            <div style="display: flex; gap: 0.5rem;">
+                <div style="flex: 1;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 0.1rem; font-size: 0.85rem; color: #475569;">AQL Standard</label>
+                    <select id="aqlStd" style="width: 100%; padding: 0.25rem 0.4rem; border-radius: 6px; border: 1px solid #cbd5e1; outline: none; background: white;">
+                        <option value="0.065">0.065</option>
+                        <option value="0.10">0.10</option>
+                        <option value="0.15">0.15</option>
+                        <option value="0.25">0.25</option>
+                        <option value="0.40">0.40</option>
+                        <option value="0.65" selected>0.65</option>
+                        <option value="1.0">1.0</option>
+                        <option value="1.5">1.5</option>
+                        <option value="2.5">2.5</option>
+                        <option value="4.0">4.0</option>
+                        <option value="6.5">6.5</option>
+                    </select>
+                </div>
+                <div style="flex: 1;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 0.1rem; font-size: 0.85rem; color: #475569;">Q'ty Check <small style="color:#94a3b8; font-weight: normal;">(Auto)</small></label>
+                    <input type="number" id="qtyCheck" required min="1" style="width: 100%; padding: 0.25rem 0.4rem; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; outline: none; font-weight: 700; color: #0f172a;">
+                </div>
+            </div>
+            <div style="display: flex; gap: 0.5rem; align-items: flex-start;">
+                <div style="flex: 1;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 0.1rem; font-size: 0.85rem; color: #475569;">Defect Q'ty <small style="color:#94a3b8; font-weight: normal;">(Auto)</small></label>
+                    <input type="number" id="defectQty" required min="0" value="0" readonly style="width: 100%; padding: 0.25rem 0.4rem; border-radius: 6px; border: 2px solid #e2e8f0; background: #f8fafc; outline: none; font-size: 1.1rem; font-weight: 700; color: #ef4444; cursor: not-allowed;">
+                </div>
+                <div style="flex: 2;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 0.1rem; font-size: 0.85rem; color: #475569;">Defect Name <small style="color:#94a3b8; font-weight: normal;">(Click to select)</small></label>
+                    <div style="display: flex; gap: 0.25rem; position: relative;">
+                        <input type="text" id="defectName" placeholder="Bấm nút chọn lỗi..." readonly style="width: 100%; padding: 0.25rem 0.4rem; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; outline: none; cursor: pointer; text-overflow: ellipsis;" onclick="openDefectModal()">
+                        <button type="button" onclick="openDefectModal()" style="background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%); color: white; border: none; border-radius: 6px; padding: 0 0.85rem; cursor: pointer; box-shadow: 0 2px 4px rgba(79, 70, 229, 0.2); transition: all 0.2s;"><i class="fa-solid fa-list-check"></i></button>
+                    </div>
+                </div>
+            </div>
+            <div>
+                <label style="display: block; font-weight: 600; margin-bottom: 0.1rem; font-size: 0.85rem; color: #475569;">Note</label>
+                <textarea id="note" rows="2" style="width: 100%; padding: 0.25rem 0.4rem; border-radius: 6px; border: 1px solid #cbd5e1; outline: none; resize: vertical;"></textarea>
+            </div>
+        </form>
+        <button id="btnSave" style="width: 100%; margin-top: 0.75rem; font-size: 1rem; padding: 0.5rem; background: var(--primary); border-radius: 8px; font-weight: 700; box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.2); transition: 0.2s; color: white; border: none; cursor: pointer;"><i class="fa-solid fa-floppy-disk" style="margin-right: 8px;"></i>Save OBA Record</button>
+    </div>
+
+    <!-- RIGHT COLUMN: EVALUATION -->
+    <div class="card result-card" style="flex: 1; display: flex; flex-direction: column; padding: 1rem;">
+        <div style="background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%); color: white; padding: 0.6rem 1.2rem; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.2);">
+            <div id="evalProcessTitle" style="font-size: 1.4rem; font-weight: 900; letter-spacing: 2px; text-shadow: 0 2px 4px rgba(0,0,0,0.2);">OBA LOT</div>
+            <div style="background: rgba(255, 255, 255, 0.15); padding: 0.35rem 0.85rem; border-radius: 99px; font-weight: 600; font-size: 0.85rem; letter-spacing: 0.5px; display: flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,0.2);">
+                <i class="fa-solid fa-clipboard-check" style="color: #34d399;"></i>
+                EVALUATION RESULT
+            </div>
+        </div>
+        
+        <div style="background: #f8fafc; padding: 1rem; border-radius: 8px; border: 1px solid #e2e8f0; flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                <div style="grid-column: span 2; border-bottom: 1px dashed #cbd5e1; padding-bottom: 0.35rem; display: flex; gap: 0.5rem;">
+                    <div style="flex: 1;">
+                        <div style="color:#64748b; font-size:0.75rem; font-weight: 600; text-transform: uppercase;">Inspector</div>
+                        <div id="resInspector" style="font-size: 1.1rem; font-weight: 700; color: var(--primary); margin-top: 2px; word-break: break-word;">-</div>
+                    </div>
+                    <div style="flex: 1;">
+                        <div style="color:#64748b; font-size:0.75rem; font-weight: 600; text-transform: uppercase;">Inspection Date</div>
+                        <div id="resDate" style="font-size: 1.1rem; font-weight: 700; color: var(--primary); margin-top: 2px;">-</div>
+                    </div>
+                </div>
+                <div style="padding-top: 0.15rem;"><div style="color:#64748b; font-size:0.75rem; font-weight: 600; text-transform: uppercase;">Lot ID</div> <div id="resLot" style="font-size: 1rem; font-weight: 700; color: #1e293b; margin-top: 2px; word-break: break-all;">-</div></div>
+                <div style="padding-top: 0.15rem;"><div style="color:#64748b; font-size:0.75rem; font-weight: 600; text-transform: uppercase;">Lot Quantity</div> <div id="resLotQty" style="font-size: 1rem; font-weight: 700; color: #1e293b; margin-top: 2px;">-</div></div>
+                <div style="padding-top: 0.15rem;"><div style="color:#64748b; font-size:0.75rem; font-weight: 600; text-transform: uppercase;">Customer</div> <div id="resCustomer" style="font-size: 1rem; font-weight: 700; color: #1e293b; margin-top: 2px;">-</div></div>
+                <div style="padding-top: 0.15rem;"><div style="color:#64748b; font-size:0.75rem; font-weight: 600; text-transform: uppercase;">Delivery Date</div> <div id="resDeliveryDate" style="font-size: 1rem; font-weight: 700; color: #1e293b; margin-top: 2px;">-</div></div>
+                <div style="padding-top: 0.15rem;"><div style="color:#64748b; font-size:0.75rem; font-weight: 600; text-transform: uppercase;">AQL Standard / Level</div> <div id="resAql" style="font-size: 1rem; font-weight: 700; color: #1e293b; margin-top: 2px;">-</div></div>
+                <div style="padding-top: 0.15rem;"><div style="color:#64748b; font-size:0.75rem; font-weight: 600; text-transform: uppercase;">Sample Size</div> <div id="resSample" style="font-size: 1rem; font-weight: 700; color: #1e293b; margin-top: 2px;">-</div></div>
+                <div style="padding-top: 0.15rem;"><div style="color:#64748b; font-size:0.75rem; font-weight: 600; text-transform: uppercase;">Max Allowed (Ac)</div> <div id="resAc" style="font-size: 1.15rem; font-weight: 800; color: #10b981; margin-top: 2px;">-</div></div>
+                <div style="padding-top: 0.15rem;"><div style="color:#64748b; font-size:0.75rem; font-weight: 600; text-transform: uppercase;">Reject Limit (Re)</div> <div id="resRe" style="font-size: 1.15rem; font-weight: 800; color: #ef4444; margin-top: 2px;">-</div></div>
+                <div style="padding-top: 0.2rem; border-top: 1px dashed #cbd5e1;">
+                    <div style="color:#64748b; font-size:0.75rem; font-weight: 600; text-transform: uppercase;">Defect Q'ty</div> 
+                    <div id="resDefect" style="font-size: 1.15rem; font-weight: 800; color: #f59e0b; margin-top: 2px;">-</div>
+                </div>
+                <div style="padding-top: 0.2rem; border-top: 1px dashed #cbd5e1;">
+                    <div style="color:#64748b; font-size:0.75rem; font-weight: 600; text-transform: uppercase;">Defect Name</div> 
+                    <div id="resDefectName" style="font-size: 1.05rem; font-weight: 700; color: #1e293b; margin-top: 2px; word-break: break-word;">-</div>
+                </div>
+                <div style="grid-column: span 2; padding-top: 0.2rem; border-top: 1px dashed #cbd5e1;">
+                    <div style="color:#64748b; font-size:0.75rem; font-weight: 600; text-transform: uppercase;">Note</div> 
+                    <div id="resNote" style="font-size: 1.05rem; font-weight: 500; color: #1e293b; margin-top: 2px; word-break: break-word;">-</div>
+                </div>
+            </div>
+            
+            <div style="text-align: center; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 2px solid #e2e8f0;">
+                <div id="evalVerdict" style="font-size: 1.7rem; font-weight: 900; letter-spacing: 2px; color: #cbd5e1; text-transform: uppercase; line-height: 1;">-</div>
+                <div id="evalMsg" style="font-weight: 600; color: #64748b; font-size: 0.9rem;">Enter data to evaluate</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Defect Selection Modal -->
+<div id="defectModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 100; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
+    <div style="background: white; border-radius: 16px; width: 650px; max-width: 95vw; padding: 1.5rem; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); display: flex; flex-direction: column; max-height: 85vh;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid #e2e8f0;">
+            <h3 style="margin: 0; color: #1e293b; font-size: 1.2rem; font-weight: 700;"><i class="fa-solid fa-list-check" style="color: var(--primary); margin-right: 8px;"></i> Chọn Lỗi & Số lượng</h3>
+            <button type="button" onclick="closeDefectModal()" style="background: #f1f5f9; border: none; font-size: 1.1rem; color: #64748b; cursor: pointer; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; transition: all 0.2s;"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div id="modal-defects-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; overflow-y: auto; padding-right: 0.5rem; margin-bottom: 1rem; flex: 1;">
+            <!-- Generated by JS -->
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid #e2e8f0; padding-top: 1.25rem;">
+            <button type="button" onclick="closeDefectModal()" style="padding: 0.5rem 1.25rem; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #475569; font-weight: 600; cursor: pointer; transition: all 0.2s;">Hủy</button>
+            <button type="button" onclick="applyDefects()" style="padding: 0.5rem 2rem; border-radius: 8px; border: none; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; font-weight: 700; cursor: pointer; box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.2); transition: all 0.2s;">Xác Nhận</button>
+        </div>
+    </div>
+</div>
+
+</div> <!-- End of tab-entry -->
+
+<!-- Tab 2: History List -->
+<div id="tab-history" style="display: none;">
+    <div class="history-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h3 style="color: #1e293b; margin: 0;"><i class="fa-solid fa-clock-rotate-left"></i> Recent OBA Entries</h3>
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+                <input type="text" id="filterLotId" placeholder="Tìm Lot ID..." style="padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid #cbd5e1; outline: none; font-size: 0.85rem; width: 140px;">
+                <input type="date" id="filterStartDate" style="padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid #cbd5e1; outline: none; font-size: 0.85rem;">
+                <span style="color: #64748b; font-weight: bold;">-</span>
+                <input type="date" id="filterEndDate" style="padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid #cbd5e1; outline: none; font-size: 0.85rem;">
+                <button onclick="loadHistory()" style="padding: 0.4rem 1rem; background: var(--primary); color: white; border: none; border-radius: 6px; cursor: pointer; box-shadow: 0 2px 4px rgba(79, 70, 229, 0.2); font-weight: bold; font-size: 0.9rem;"><i class="fa-solid fa-magnifying-glass" style="margin-right: 5px;"></i> Tìm kiếm</button>
+                <button onclick="switchTab('entry')" style="padding: 0.4rem 1rem; background: #64748b; color: white; border: none; border-radius: 6px; cursor: pointer; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15); font-weight: bold; font-size: 0.9rem;"><i class="fa-solid fa-arrow-left" style="margin-right: 5px;"></i> Trở lại</button>
+            </div>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Insp Date</th>
+                    <th>Delivery Date</th>
+                    <th>Process</th>
+                    <th>Customer</th>
+                    <th>Lot ID</th>
+                    <th>Inspector</th>
+                    <th>Lot Q'ty</th>
+                    <th>AQL</th>
+                    <th>Q'ty Check</th>
+                    <th>Defect Q'ty</th>
+                    <th>Defect Name</th>
+                    <th>Result</th>
+                </tr>
+            </thead>
+            <tbody id="history-tbody">
+                <!-- Data loaded by JS -->
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function switchTab(tabId) {
+        document.getElementById('tab-entry').style.display = tabId === 'entry' ? 'block' : 'none';
+        document.getElementById('tab-history').style.display = tabId === 'history' ? 'block' : 'none';
+        
+        document.getElementById('btn-tab-entry').classList.toggle('active', tabId === 'entry');
+        document.getElementById('btn-tab-history').classList.toggle('active', tabId === 'history');
+
+        if (tabId === 'history') {
+            loadHistory();
+        }
+    }
+
+    async function loadHistory() {
+        const tbody = document.getElementById('history-tbody');
+        tbody.innerHTML = '<tr><td colspan="12" style="text-align: center; color: #64748b;"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading...</td></tr>';
+        
+        try {
+            const res = await fetch('/api/oba/data/history');
+            const data = await res.json();
+            
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="12" style="text-align: center; color: #64748b;">No records found.</td></tr>';
+                return;
+            }
+            
+            let html = '';
+            data.slice(0, 50).forEach(item => { // Show last 50 entries
+                const isPass = item.result === 'PASS';
+                const statusClass = isPass ? 'status-pass' : 'status-fail';
+                html += `
+                    <tr>
+                        <td>${item.inspection_date || '-'}</td>
+                        <td><span style="font-weight: 600; color: #334155;">${item.delivery_date || '-'}</span></td>
+                        <td><span style="font-weight: 600; color: #4f46e5;">${item.process || '-'}</span></td>
+                        <td>${item.customer || '-'}</td>
+                        <td style="font-weight: 600;">${item.lot_id || '-'}</td>
+                        <td>${item.inspector || '-'}</td>
+                        <td>${(item.quantity_lot || 0).toLocaleString()}</td>
+                        <td>${item.aql_standard || '-'} (${item.inspection_level || '-'})</td>
+                        <td>${item.qty_check || '-'}</td>
+                        <td style="font-weight: 600; color: #ef4444;">${item.defect_qty || 0}</td>
+                        <td style="max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${item.defect_name}">${item.defect_name || '-'}</td>
+                        <td><span class="${statusClass}">${item.result || '-'}</span></td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        } catch (error) {
+            console.error(error);
+            tbody.innerHTML = '<tr><td colspan="12" style="text-align: center; color: #ef4444;">Error loading history</td></tr>';
+        }
+    }
+
+    // AQL Data Structure
+    const LOT_SIZE_LETTERS = [
+        { min: 2, max: 8, letters: ['A', 'A', 'B', 'A', 'A', 'A', 'A'] },
+        { min: 9, max: 15, letters: ['A', 'B', 'C', 'A', 'A', 'A', 'A'] },
+        { min: 16, max: 25, letters: ['B', 'C', 'D', 'A', 'A', 'B', 'B'] },
+        { min: 26, max: 50, letters: ['C', 'D', 'E', 'A', 'B', 'B', 'C'] },
+        { min: 51, max: 90, letters: ['C', 'E', 'F', 'B', 'B', 'C', 'C'] },
+        { min: 91, max: 150, letters: ['D', 'F', 'G', 'B', 'B', 'C', 'D'] },
+        { min: 151, max: 280, letters: ['E', 'G', 'H', 'B', 'C', 'D', 'E'] },
+        { min: 281, max: 500, letters: ['F', 'H', 'J', 'B', 'C', 'D', 'E'] },
+        { min: 501, max: 1200, letters: ['G', 'J', 'K', 'C', 'C', 'E', 'F'] },
+        { min: 1201, max: 3200, letters: ['H', 'K', 'L', 'C', 'D', 'E', 'G'] },
+        { min: 3201, max: 10000, letters: ['J', 'L', 'M', 'C', 'D', 'F', 'G'] },
+        { min: 10001, max: 35000, letters: ['K', 'M', 'N', 'C', 'D', 'F', 'H'] },
+        { min: 35001, max: 150000, letters: ['L', 'N', 'P', 'D', 'E', 'G', 'J'] },
+        { min: 150001, max: 500000, letters: ['M', 'P', 'Q', 'D', 'E', 'G', 'J'] },
+        { min: 500001, max: 999999999, letters: ['N', 'Q', 'R', 'D', 'E', 'H', 'K'] },
+    ];
+    const LEVEL_INDEX = { 'I':0, 'II':1, 'III':2, 'S1':3, 'S2':4, 'S3':5, 'S4':6 };
+    const LETTER_TO_SIZE = { 'A': 2, 'B': 3, 'C': 5, 'D': 8, 'E': 13, 'F': 20, 'G': 32, 'H': 50, 'J': 80, 'K': 125, 'L': 200, 'M': 315, 'N': 500, 'P': 800, 'Q': 1250, 'R': 2000 };
+
+    const MVI_DEFECT_LIST = [
+        "White dot", "Lens Bubble", "Contamination", "Lack of Epoxy", "Epoxy Overflow",
+        "Bab mark", "Scratches", "Lens Damaged", "Black dot", "chipped edges( Mẻ)",
+        "Half cut", "Fiber", "Drop lens top", "Drop lens bot", "Cắt lệch", "Others", "Lỗi cố định"
+    ];
+
+    const DEFECT_LABELS = {
+        "White dot": "Chấm trắng", "Lens Bubble": "Bóng khí", "Contamination": "Bụi bẩn",
+        "Lack of Epoxy": "Thiếu liệu", "Epoxy Overflow": "Thừa liệu", "Bab mark": "Va đập",
+        "Scratches": "Xước", "Lens Damaged": "Biến dạng lens", "Black dot": "Chấm đen",
+        "Others": "Other", "chipped edges( Mẻ)": "Mẻ viền", "Half cut": "Halfcut",
+        "Fiber": "Fiber", "Drop lens top": "Drop lens top", "Drop lens bot": "Drop lens bot",
+        "Cắt lệch": "Cắt lệch", "Lỗi cố định": "Lỗi cố định"
+    };
+
+    function initDefectModal() {
+        const grid = document.getElementById('modal-defects-grid');
+        let html = '';
+        MVI_DEFECT_LIST.forEach((defect, i) => {
+            const label = DEFECT_LABELS[defect] || defect;
+            html += `
+                <div style="display: flex; align-items: center; justify-content: space-between; background: #f8fafc; padding: 0.5rem 0.75rem; border-radius: 8px; border: 1px solid #e2e8f0; transition: all 0.2s;" id="modal-item-${i}">
+                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-size: 0.8rem; font-weight: 600; color: #334155; margin: 0; width: 65%;">
+                        <input type="checkbox" id="modal-cb-${i}" value="${defect}" onchange="toggleDefectQty(${i})" style="width: 16px; height: 16px; cursor: pointer;">
+                        <span title="${defect}" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${label}</span>
+                    </label>
+                    <input type="number" id="modal-qty-${i}" min="1" value="1" disabled style="width: 35%; padding: 0.25rem; border-radius: 6px; border: 1px solid #cbd5e1; outline: none; font-size: 0.85rem; font-weight: bold; background: #e2e8f0; text-align: center; color: #ef4444;" oninput="updateModalTotals()">
+                </div>
+            `;
+        });
+        grid.innerHTML = html;
+    }
+
+    function toggleDefectQty(index) {
+        const cb = document.getElementById(`modal-cb-${index}`);
+        const qty = document.getElementById(`modal-qty-${index}`);
+        const item = document.getElementById(`modal-item-${index}`);
+        if (cb.checked) {
+            qty.disabled = false;
+            qty.style.background = 'white';
+            qty.style.borderColor = 'var(--primary)';
+            item.style.borderColor = 'var(--primary)';
+            item.style.backgroundColor = '#e0e7ff';
+            qty.focus();
+        } else {
+            qty.disabled = true;
+            qty.style.background = '#e2e8f0';
+            qty.style.borderColor = '#cbd5e1';
+            item.style.borderColor = '#e2e8f0';
+            item.style.backgroundColor = '#f8fafc';
+            qty.value = 1;
+        }
+        updateModalTotals();
+    }
+
+    function updateModalTotals() {
+        // Option to display total in the modal if desired
+    }
+
+    function openDefectModal() {
+        document.getElementById('defectModal').style.display = 'flex';
+    }
+
+    function closeDefectModal() {
+        document.getElementById('defectModal').style.display = 'none';
+    }
+
+    function applyDefects() {
+        let totalQty = 0;
+        let namesArr = [];
+        MVI_DEFECT_LIST.forEach((defect, i) => {
+            const cb = document.getElementById(`modal-cb-${i}`);
+            if (cb.checked) {
+                const qty = parseInt(document.getElementById(`modal-qty-${i}`).value) || 0;
+                if (qty > 0) {
+                    totalQty += qty;
+                    namesArr.push(`${defect} - ${qty}`);
+                }
+            }
+        });
+        
+        els.defectQty.value = totalQty;
+        els.defectName.value = namesArr.join(', ');
+        
+        calculateAQL(false);
+        closeDefectModal();
+    }
+
+    // Standard Ac, Re pairs mapped to letters for each AQL
+    // If a letter falls on an arrow, we map it to the target letter directly
+    const AQL_DICT = {
+        '0.065': { 'A': 'M', 'B': 'M', 'C': 'M', 'D': 'M', 'E': 'M', 'F': 'M', 'G': 'M', 'H': 'M', 'J': 'M', 'K': 'M', 'L': 'M', 'M': 'M', 'N': 'M', 'P': 'P', 'Q': 'Q', 'R': 'R' },
+        '0.10':  { 'A': 'L', 'B': 'L', 'C': 'L', 'D': 'L', 'E': 'L', 'F': 'L', 'G': 'L', 'H': 'L', 'J': 'L', 'K': 'L', 'L': 'L', 'M': 'L', 'N': 'N', 'P': 'P', 'Q': 'Q', 'R': 'R' },
+        '0.15':  { 'A': 'K', 'B': 'K', 'C': 'K', 'D': 'K', 'E': 'K', 'F': 'K', 'G': 'K', 'H': 'K', 'J': 'K', 'K': 'K', 'L': 'K', 'M': 'M', 'N': 'N', 'P': 'P', 'Q': 'Q', 'R': 'R' },
+        '0.25':  { 'A': 'J', 'B': 'J', 'C': 'J', 'D': 'J', 'E': 'J', 'F': 'J', 'G': 'J', 'H': 'J', 'J': 'J', 'K': 'J', 'L': 'L', 'M': 'M', 'N': 'N', 'P': 'P', 'Q': 'Q', 'R': 'R' },
+        '0.40':  { 'A': 'H', 'B': 'H', 'C': 'H', 'D': 'H', 'E': 'H', 'F': 'H', 'G': 'H', 'H': 'H', 'J': 'H', 'K': 'K', 'L': 'L', 'M': 'M', 'N': 'N', 'P': 'P', 'Q': 'Q', 'R': 'R' },
+        '0.65':  { 'A': 'G', 'B': 'G', 'C': 'G', 'D': 'G', 'E': 'G', 'F': 'G', 'G': 'G', 'H': 'G', 'J': 'J', 'K': 'K', 'L': 'L', 'M': 'M', 'N': 'N', 'P': 'P', 'Q': 'Q', 'R': 'R' },
+        '1.0':   { 'A': 'F', 'B': 'F', 'C': 'F', 'D': 'F', 'E': 'F', 'F': 'F', 'G': 'F', 'H': 'H', 'J': 'J', 'K': 'K', 'L': 'L', 'M': 'M', 'N': 'N', 'P': 'P', 'Q': 'Q', 'R': 'Q' },
+        '1.5':   { 'A': 'E', 'B': 'E', 'C': 'E', 'D': 'E', 'E': 'E', 'F': 'E', 'G': 'G', 'H': 'H', 'J': 'J', 'K': 'K', 'L': 'L', 'M': 'M', 'N': 'N', 'P': 'P', 'Q': 'P', 'R': 'P' },
+        '2.5':   { 'A': 'D', 'B': 'D', 'C': 'D', 'D': 'D', 'E': 'D', 'F': 'F', 'G': 'G', 'H': 'H', 'J': 'J', 'K': 'K', 'L': 'L', 'M': 'M', 'N': 'N', 'P': 'N', 'Q': 'N', 'R': 'N' },
+        '4.0':   { 'A': 'C', 'B': 'C', 'C': 'C', 'D': 'C', 'E': 'E', 'F': 'F', 'G': 'G', 'H': 'H', 'J': 'J', 'K': 'K', 'L': 'L', 'M': 'M', 'N': 'M', 'P': 'M', 'Q': 'M', 'R': 'M' },
+        '6.5':   { 'A': 'B', 'B': 'B', 'C': 'B', 'D': 'D', 'E': 'E', 'F': 'F', 'G': 'G', 'H': 'H', 'J': 'J', 'K': 'K', 'L': 'L', 'M': 'L', 'N': 'L', 'P': 'L', 'Q': 'L', 'R': 'L' }
+    };
+
+    // The standard Ac, Re values associated with the target letter
+    const AC_RE_MAP = {
+        '0.065': { 'M': [0,1], 'P': [1,2], 'Q': [2,3], 'R': [3,4] },
+        '0.10':  { 'L': [0,1], 'N': [1,2], 'P': [2,3], 'Q': [3,4], 'R': [5,6] },
+        '0.15':  { 'K': [0,1], 'M': [1,2], 'N': [2,3], 'P': [3,4], 'Q': [5,6], 'R': [7,8] },
+        '0.25':  { 'J': [0,1], 'L': [1,2], 'M': [2,3], 'N': [3,4], 'P': [5,6], 'Q': [7,8], 'R': [10,11] },
+        '0.40':  { 'H': [0,1], 'K': [1,2], 'L': [2,3], 'M': [3,4], 'N': [5,6], 'P': [7,8], 'Q': [10,11], 'R': [14,15] },
+        '0.65':  { 'G': [0,1], 'J': [1,2], 'K': [2,3], 'L': [3,4], 'M': [5,6], 'N': [7,8], 'P': [10,11], 'Q': [14,15], 'R': [21,22] },
+        '1.0':   { 'F': [0,1], 'H': [1,2], 'J': [2,3], 'K': [3,4], 'L': [5,6], 'M': [7,8], 'N': [10,11], 'P': [14,15], 'Q': [21,22] },
+        '1.5':   { 'E': [0,1], 'G': [1,2], 'H': [2,3], 'J': [3,4], 'K': [5,6], 'L': [7,8], 'M': [10,11], 'N': [14,15], 'P': [21,22] },
+        '2.5':   { 'D': [0,1], 'F': [1,2], 'G': [2,3], 'H': [3,4], 'J': [5,6], 'K': [7,8], 'L': [10,11], 'M': [14,15], 'N': [21,22] },
+        '4.0':   { 'C': [0,1], 'E': [1,2], 'F': [2,3], 'G': [3,4], 'H': [5,6], 'J': [7,8], 'K': [10,11], 'L': [14,15], 'M': [21,22] },
+        '6.5':   { 'B': [0,1], 'D': [1,2], 'E': [2,3], 'F': [3,4], 'G': [5,6], 'H': [7,8], 'J': [10,11], 'K': [14,15], 'L': [21,22] }
+    };
+
+    let currentEvaluation = null;
+
+    // DOM Elements
+    const els = {
+        inspector: document.getElementById('inspector'),
+        process: document.getElementById('process'),
+        inspDate: document.getElementById('inspDate'),
+        lotId: document.getElementById('lotId'),
+        customer: document.getElementById('customer'),
+        deliveryDate: document.getElementById('deliveryDate'),
+        lotQty: document.getElementById('lotQty'),
+        inspLevel: document.getElementById('inspLevel'),
+        aqlStd: document.getElementById('aqlStd'),
+        qtyCheck: document.getElementById('qtyCheck'),
+        defectQty: document.getElementById('defectQty'),
+        defectName: document.getElementById('defectName'),
+        note: document.getElementById('note'),
+        
+        resLot: document.getElementById('resLot'),
+        resLotQty: document.getElementById('resLotQty'),
+        resCustomer: document.getElementById('resCustomer'),
+        resDeliveryDate: document.getElementById('resDeliveryDate'),
+        resDate: document.getElementById('resDate'),
+        resInspector: document.getElementById('resInspector'),
+        resAql: document.getElementById('resAql'),
+        resSample: document.getElementById('resSample'),
+        resAc: document.getElementById('resAc'),
+        resRe: document.getElementById('resRe'),
+        resDefect: document.getElementById('resDefect'),
+        resDefectName: document.getElementById('resDefectName'),
+        resNote: document.getElementById('resNote'),
+        evalVerdict: document.getElementById('evalVerdict'),
+        evalProcessTitle: document.getElementById('evalProcessTitle'),
+        evalMsg: document.getElementById('evalMsg'),
+        btnSave: document.getElementById('btnSave')
+    };
+
+    // Calculate AQL
+    function calculateAQL(autoUpdateQty = true) {
+        const lotQtyStr = els.lotQty.value.replace(/,/g, '');
+        const lotQty = parseInt(lotQtyStr);
+        const level = els.inspLevel.value;
+        const aql = els.aqlStd.value;
+        const defects = parseInt(els.defectQty.value) || 0;
+
+        els.resLot.innerText = els.lotId.value || '-';
+        els.resLotQty.innerText = lotQty ? lotQty.toLocaleString() : '-';
+        els.resCustomer.innerText = els.customer.value || '-';
+        els.resDeliveryDate.innerText = els.deliveryDate.value || '-';
+        els.resDate.innerText = els.inspDate.value || '-';
+        els.resInspector.innerText = els.inspector.value || '-';
+        els.resAql.innerText = `${aql} / Level ${level}`;
+        els.resDefect.innerText = defects;
+        els.resDefectName.innerText = els.defectName.value || '-';
+        els.resNote.innerText = els.note.value || '-';
+
+        if (!lotQty || lotQty < 2) {
+            resetEval();
+            return;
+        }
+
+        // 1. Find Code Letter
+        const range = LOT_SIZE_LETTERS.find(r => lotQty >= r.min && lotQty <= r.max);
+        if (!range) return;
+        const initialLetter = range.letters[LEVEL_INDEX[level]];
+
+        // 2. Map to Target Letter based on AQL
+        const targetLetter = AQL_DICT[aql][initialLetter] || initialLetter;
+        
+        // 3. Get Ac, Re and required Sample Size
+        const acRe = AC_RE_MAP[aql][targetLetter];
+        if (!acRe) {
+            resetEval();
+            return;
+        }
+        
+        let requiredSize = LETTER_TO_SIZE[targetLetter];
+        
+        // If sample size exceeds lot size, 100% inspection
+        if (requiredSize > lotQty) {
+            requiredSize = lotQty;
+        }
+
+        if (autoUpdateQty) {
+            els.qtyCheck.value = requiredSize;
+        }
+
+        // Final used sample size could be modified by user
+        const finalSize = parseInt(els.qtyCheck.value) || requiredSize;
+
+        els.resSample.innerText = finalSize;
+        els.resAc.innerText = acRe[0];
+        els.resRe.innerText = acRe[1];
+
+        // Evaluate Result
+        let isPass = defects <= acRe[0];
+        
+        currentEvaluation = {
+            ac: acRe[0],
+            re: acRe[1],
+            isPass: isPass
+        };
+
+        if (isPass) {
+            els.evalVerdict.innerText = 'PASS';
+            els.evalVerdict.style.color = '#10b981';
+            els.evalMsg.innerText = 'Lot is acceptable';
+            els.evalMsg.style.color = '#10b981';
+        } else {
+            els.evalVerdict.innerText = 'FAIL';
+            els.evalVerdict.style.color = '#ef4444';
+            els.evalMsg.innerText = 'REWORK';
+            els.evalMsg.style.color = '#ef4444';
+        }
+    }
+
+    function resetEval() {
+        els.resSample.innerText = '-';
+        els.resAc.innerText = '-';
+        els.resRe.innerText = '-';
+        els.evalVerdict.innerText = '-';
+        els.evalVerdict.style.color = '#cbd5e1';
+        els.evalMsg.innerText = 'Enter data to evaluate';
+        els.evalMsg.style.color = '#64748b';
+        currentEvaluation = null;
+    }
+
+    // Event Listeners
+    els.process.addEventListener('change', function() {
+        els.evalProcessTitle.innerText = this.value + ' LOT';
+    });
+
+    ['lotId', 'inspector', 'inspDate', 'customer', 'deliveryDate', 'note'].forEach(id => els[id].addEventListener('input', () => calculateAQL(false)));
+    
+    els.lotQty.addEventListener('input', function(e) {
+        let val = this.value.replace(/\D/g, '');
+        if (val) {
+            this.value = parseInt(val, 10).toLocaleString('en-US');
+        } else {
+            this.value = '';
+        }
+        calculateAQL(true);
+    });
+
+    ['inspLevel', 'aqlStd'].forEach(id => els[id].addEventListener('input', () => calculateAQL(true)));
+    els.qtyCheck.addEventListener('input', () => calculateAQL(false));
+
+    els.btnSave.addEventListener('click', async () => {
+        if (!els.lotId.value || !els.lotQty.value || !els.qtyCheck.value || !els.inspector.value) {
+            alert('Please fill in Inspector Name, Lot ID, Lot Quantity, and Q\'ty Check.');
+            return;
+        }
+        if (!currentEvaluation) {
+            alert('Cannot evaluate. Please check your inputs.');
+            return;
+        }
+
+        const payload = {
+            lot_id: els.lotId.value,
+            inspector: els.inspector.value,
+            process: els.process.value,
+            customer: els.customer.value,
+            delivery_date: els.deliveryDate.value,
+            inspection_date: els.inspDate.value,
+            quantity_lot: parseInt(els.lotQty.value.replace(/,/g, '')),
+            inspection_level: els.inspLevel.value,
+            aql_standard: els.aqlStd.value,
+            qty_check: parseInt(els.qtyCheck.value),
+            defect_qty: parseInt(els.defectQty.value) || 0,
+            defect_name: els.defectName.value,
+            max_allowed: currentEvaluation.ac,
+            reject_limit: currentEvaluation.re,
+            result: currentEvaluation.isPass ? 'PASS' : 'FAIL',
+            note: els.note.value
+        };
+
+        try {
+            const btn = els.btnSave;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right: 8px;"></i>Saving...';
+
+            const response = await fetch('/api/oba/data/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (response.ok) {
+                alert('OBA Record saved successfully!');
+                window.location.reload();
+            } else {
+                alert('Failed to save. Please try again.');
+            }
+        } catch (error) {
+            alert('Error: ' + error.message);
+        } finally {
+            els.btnSave.disabled = false;
+            els.btnSave.innerHTML = '<i class="fa-solid fa-floppy-disk" style="margin-right: 8px;"></i>Save OBA Record';
+        }
+    });
+
+    async function loadHistory() {
+        const start = document.getElementById('filterStartDate').value;
+        const end = document.getElementById('filterEndDate').value;
+        const lotId = document.getElementById('filterLotId').value.toLowerCase();
+        
+        let url = '/api/oba/data/history?';
+        if (start) url += `start_date=${start}&`;
+        if (end) url += `end_date=${end}`;
+        
+        try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error("Failed to fetch");
+            let data = await res.json();
+            
+            if (lotId) {
+                data = data.filter(d => d.lot_id && d.lot_id.toLowerCase().includes(lotId));
+            }
+            
+            const tbody = document.getElementById('history-tbody');
+            tbody.innerHTML = '';
+            
+            data.sort((a, b) => {
+                const timeA = new Date(a._inspection_date || 0).getTime();
+                const timeB = new Date(b._inspection_date || 0).getTime();
+                return timeB - timeA;
+            });
+            
+            data.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${item.inspection_date || (item._inspection_date ? item._inspection_date.split(' ')[0] : '')}</td>
+                    <td>${item.delivery_date || ''}</td>
+                    <td>${item.process || ''}</td>
+                    <td>${item.customer || ''}</td>
+                    <td>${item.lot_id || ''}</td>
+                    <td>${item.inspector || ''}</td>
+                    <td>${(item.quantity_lot || 0).toLocaleString()}</td>
+                    <td>${item.aql_standard || ''} / Level ${item.inspection_level || ''}</td>
+                    <td>${item.qty_check || ''}</td>
+                    <td>${item.defect_qty || 0}</td>
+                    <td>${item.defect_name || ''}</td>
+                    <td><span class="${item.result === 'PASS' ? 'status-pass' : 'status-fail'}">${item.result || ''}</span></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        } catch (e) {
+            console.error("Failed to load history", e);
+        }
+    }
+
+    // Load data on page load
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('inspDate').value = today;
+    document.getElementById('deliveryDate').value = today;
+    document.getElementById('filterStartDate').value = today;
+    document.getElementById('filterEndDate').value = today;
+    initDefectModal();
+    loadHistory();
+</script>
+{% endblock %}

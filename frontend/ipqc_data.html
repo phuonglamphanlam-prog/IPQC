@@ -1,0 +1,859 @@
+{% extends "base.html" %}
+
+{% block title %}IPQC Data Entry{% endblock %}
+{% block header %}IPQC Data Entry (Interactive Map){% endblock %}
+
+{% block extra_css %}
+    :root {
+        --primary: #6366f1;
+        --danger: #ef4444;
+        --success: #10b981;
+        --glass: rgba(255, 255, 255, 0.03);
+        --glass-border: rgba(255, 255, 255, 0.08);
+    }
+
+    header { display: none; }
+    .layout-grid { display: flex; gap: 1.5rem; height: calc(100vh - 5rem); }
+    .main-content-card { flex: 3; min-width: 0; display: flex; flex-direction: column; overflow-y: auto; }
+    
+    .card-flex { display: flex; flex-direction: column; }
+
+    /* Map Display Card */
+    .main-card {
+        background: linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(241,245,249,0.95) 100%);
+        backdrop-filter: blur(20px);
+        border: 1px solid var(--glass-border);
+        border-radius: 1rem;
+        padding: 1.5rem;
+        position: relative;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.1);
+    }
+
+    /* Defect Map Layout removed */
+
+    .search-bar { display: none; } /* Removed old search-bar class */
+    .input-group { display: flex; flex-direction: column; gap: 0.1rem; flex: 1; }
+    .input-group label { font-size: 0.65rem; font-weight: 600; color: #64748b; margin-bottom: 0; }
+    .input-group input, .input-group select { padding: 0.25rem 0.4rem; border: 1px solid #cbd5e1; border-radius: 0.3rem; font-size: 0.75rem; }
+    
+    .btn { padding: 0.4rem 1rem; color: white; border: none; border-radius: 0.3rem; font-weight: 600; cursor: pointer; transition: background 0.2s; font-size: 0.75rem; }
+    .search-btn { background: var(--primary); }
+    .search-btn:hover { background: #4f46e5; }
+    .save-btn { background: var(--success); }
+    .save-btn:hover { background: #059669; }
+
+    
+    /* Tabs */
+    .tabs { display: flex; gap: 0.3rem; margin-bottom: 0.8rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.3rem; }
+    .tab-btn { background: transparent; color: #64748b; padding: 0.3rem 0.8rem; border-radius: 0.4rem; font-weight: 600; cursor: pointer; transition: all 0.2s; border: none; font-size: 0.8rem; }
+    .tab-btn:hover { background: #f1f5f9; color: #1e293b; }
+    .tab-btn.active { background: var(--primary); color: white; }
+
+    /* History Table */
+    .history-card {
+        background: white; border-radius: 1rem; padding: 1.5rem; border: 1px solid var(--glass-border);
+        box-shadow: 0 10px 30px -10px rgba(0,0,0,0.1); width: 100%;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid #e2e8f0; font-size: 0.9rem; }
+    th { background: #f8fafc; color: #64748b; font-weight: 600; }
+    .defect-list-badge {
+        display: inline-block; background: #fef2f2; color: #ef4444; padding: 0.2rem 0.5rem;
+        border-radius: 0.3rem; font-size: 0.75rem; font-weight: bold; margin: 0.1rem;
+    }
+{% endblock %}
+
+{% block content %}
+<div class="tabs">
+    <button class="tab-btn active" id="btn-tab-entry" onclick="switchTab('entry')"><i class="fa-solid fa-pen-to-square"></i> Data Entry</button>
+    <button class="tab-btn" id="btn-tab-history" onclick="switchTab('history')"><i class="fa-solid fa-list-ol"></i> History List (Trang 2)</button>
+</div>
+
+<!-- Tab 1: Data Entry -->
+<div id="tab-entry">
+    <div class="layout-grid" style="gap: 0; margin-top: -10px;">
+        <div class="card card-flex main-content-card" style="margin: 0; padding: 0; background: transparent; border: none; box-shadow: none;">
+            <div class="main-card">
+            
+            <div style="display: flex; gap: 1rem; align-items: stretch;">
+                
+                <!-- LEFT COLUMN: Inputs -->
+                <div style="flex: 0 0 340px; display: flex; flex-direction: column; gap: 0.4rem; background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px); padding: 0.8rem 1rem; border-radius: 0.8rem; border: 1px solid rgba(255, 255, 255, 0.5); box-shadow: 0 4px 15px -5px rgba(0, 0, 0, 0.05);">
+                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0; padding-bottom: 0.3rem; border-bottom: 1px solid #e2e8f0;">
+                        <div style="background: linear-gradient(135deg, var(--primary), var(--secondary)); width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: white; box-shadow: 0 2px 6px rgba(99, 102, 241, 0.3);">
+                            <i class="fa-solid fa-keyboard" style="font-size: 0.7rem;"></i>
+                        </div>
+                        <div>
+                            <h3 style="color: #0f172a; margin: 0; font-size: 0.9rem; font-weight: 700;">Data Entry</h3>
+                        </div>
+                    </div>
+                    
+                    <div class="input-group">
+                        <label>Sheet ID</label>
+                        <input type="text" id="sheet-id-input" placeholder="e.g. 202604...">
+                    </div>
+                    
+                    <div style="display: flex; gap: 0.5rem;">
+                        <div class="input-group" style="flex: 1;">
+                            <label>Date</label>
+                            <input type="date" id="date-input">
+                        </div>
+                        <div class="input-group" style="flex: 1;">
+                            <label>Shift</label>
+                            <select id="shift-input">
+                                <option value="Day">Day</option>
+                                <option value="Night">Night</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div style="display: flex; gap: 0.5rem;">
+                        <div class="input-group" style="flex: 1;">
+                            <label>Time Frame</label>
+                            <select id="time-frame-input">
+                                <option value="">-- Chọn --</option>
+                                <option value="A (0h-3h)">A (0h-3h)</option>
+                                <option value="B (3h-6h)">B (3h-6h)</option>
+                                <option value="C (6h-9h)">C (6h-9h)</option>
+                                <option value="D (9h-12h)">D (9h-12h)</option>
+                                <option value="E (12h-15h)">E (12h-15h)</option>
+                                <option value="F (15h-18h)">F (15h-18h)</option>
+                                <option value="G (18h-21h)">G (18h-21h)</option>
+                                <option value="H (21h-24h)">H (21h-24h)</option>
+                            </select>
+                        </div>
+                        <div class="input-group" style="flex: 1;">
+                            <label>Process</label>
+                            <select id="process-input" onchange="handleProcessChange()">
+                                <option value="Demold">Demold</option>
+                                <option value="Demold buyoff">Demold buyoff</option>
+                                <option value="Diecut_1">Diecut_1</option>
+                                <option value="Diecut_2">Diecut_2</option>
+                                <option value="MVI check UR,OR">MVI check UR,OR</option>
+                                <option value="Unknown">Other</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div style="display: flex; gap: 0.5rem;">
+                        <div class="input-group" style="flex: 1;">
+                            <label>Blade Name</label>
+                            <input type="text" id="blade-name-input" list="blade-name-list" placeholder="Blade Name">
+                            <datalist id="blade-name-list"></datalist>
+                        </div>
+                        <div class="input-group" style="flex: 1;">
+                            <label>Shot Blade</label>
+                            <input type="text" id="shot-blade-input" list="shot-blade-list" placeholder="Shot Blade">
+                            <datalist id="shot-blade-list"></datalist>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 0.5rem;">
+                        <div class="input-group" style="flex: 1;">
+                            <label>Inspector</label>
+                            <input type="text" id="inspector-input" list="inspector-list" placeholder="Mã NV">
+                            <datalist id="inspector-list"></datalist>
+                        </div>
+                        <div class="input-group" style="flex: 1;">
+                            <label>Rebuyoff</label>
+                            <select id="rebuyoff-input">
+                                <option value="">-- Chọn --</option>
+                                <option value="Yes">Yes</option>
+                                <option value="No">No</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="mvi-person-container" style="display: none; gap: 0.5rem;">
+                        <div class="input-group" style="flex: 1;">
+                            <label style="color: var(--primary);">Người bị kiểm tra</label>
+                            <input type="text" id="mvi-person-input" list="mvi-person-list" placeholder="Mã NV bị kiểm tra">
+                            <datalist id="mvi-person-list"></datalist>
+                        </div>
+                    </div>
+                    
+                    <div class="input-group" style="margin-top: 0.5rem;">
+                        <label>Note</label>
+                        <input type="text" id="note-input" placeholder="Ghi chú thêm...">
+                    </div>
+                    
+                    <div style="display: flex; gap: 0.5rem; margin-top: 0.2rem;">
+                        <button class="btn search-btn" onclick="searchSheet()" style="flex: 1; box-shadow: 0 2px 4px rgba(99, 102, 241, 0.2);"><i class="fa-solid fa-search"></i> Search / New</button>
+                        <button class="btn save-btn" id="btn-save" onclick="saveData()" style="display: none; flex: 1; box-shadow: 0 2px 4px rgba(34, 197, 94, 0.2);"><i class="fa-solid fa-save"></i> Save</button>
+                    </div>
+                </div>
+
+                <!-- RIGHT COLUMN: Defect Map -->
+                <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; background: rgba(255, 255, 255, 0.6); backdrop-filter: blur(10px); padding: 0.5rem; border-radius: 0.8rem; border: 1px solid rgba(255, 255, 255, 0.6); box-shadow: inset 0 2px 10px rgba(0,0,0,0.02); position: relative; overflow: hidden;">
+                    
+                    <div id="initial-msg" style="text-align: center; color: #94a3b8; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%;">
+                        <div style="background: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px -5px rgba(0,0,0,0.05); margin-bottom: 0.5rem;">
+                            <i class="fa-solid fa-map-location-dot" style="font-size: 1.2rem; color: #cbd5e1;"></i>
+                        </div>
+                        <p style="font-size: 0.75rem; max-width: 200px; line-height: 1.2;">Vui lòng nhập Sheet ID và bấm Search / New</p>
+                    </div>
+
+                    <div id="loading-msg" style="display: none; text-align: center; color: #6366f1; z-index: 1; padding: 1rem;">
+                        <i class="fa-solid fa-circle-notch fa-spin fa-2x"></i>
+                        <p style="margin-top: 0.5rem; font-size: 0.8rem; font-weight: 500; color: #475569;">Đang tìm kiếm...</p>
+                    </div>
+
+                    <div id="result-container" style="display: none; width: 100%; height: 100%; z-index: 1; overflow-y: auto;">
+                        <div style="display: flex; flex-direction: column; align-items: stretch; height: 100%;">
+                            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; padding: 0 0.5rem;">
+                                <div style="background: white; padding: 0.3rem 0.8rem; border-radius: 2rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05); display: flex; align-items: center; gap: 0.4rem; border: 1px solid #e2e8f0;">
+                                    <i class="fa-solid fa-list-check" style="color: var(--primary); font-size: 0.8rem;"></i>
+                                    <span style="color: #1e293b; font-weight: 600; font-size: 0.8rem;">Nhập Vị Trí Lỗi</span>
+                                </div>
+                                <span style="color: #64748b; font-size: 0.7rem;">Nhập các vị trí cách nhau bằng dấu phẩy (vd: A1, B2)</span>
+                            </div>
+                            
+                            <div id="defect-inputs-container" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4rem; padding: 0.5rem; padding-bottom: 1rem;">
+                                <!-- Defect inputs will be generated here by JS -->
+                            </div>
+                            
+                            <div id="mvi-ur-or-container" style="display: none; flex-direction: column; gap: 1rem; padding: 0.5rem; padding-bottom: 1rem;">
+                                <div style="background: rgba(99,102,241,0.05); border: 1px solid rgba(99,102,241,0.2); border-radius: 0.5rem; padding: 0.8rem;">
+                                    <h4 style="color: var(--primary); font-size: 0.85rem; margin-bottom: 0.5rem; margin-top: 0; text-align: center;">MVI Check UR</h4>
+                                    <div id="defect-inputs-ur" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4rem;"></div>
+                                </div>
+                                <div style="background: rgba(16,185,129,0.05); border: 1px solid rgba(16,185,129,0.2); border-radius: 0.5rem; padding: 0.8rem;">
+                                    <h4 style="color: var(--success); font-size: 0.85rem; margin-bottom: 0.5rem; margin-top: 0; text-align: center;">MVI Check OR</h4>
+                                    <div id="defect-inputs-or" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4rem;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tab 2: History List -->
+<div id="tab-history" style="display: none;">
+    <div class="history-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h3 style="color: #1e293b; margin: 0;"><i class="fa-solid fa-clock-rotate-left"></i> Recent Manual Entries</h3>
+            <div style="display: flex; gap: 0.5rem;">
+                <input type="text" id="history-search-input" placeholder="Search Sheet ID, Process, Inspector..." style="padding: 0.5rem; border-radius: 0.5rem; border: 1px solid #cbd5e1; width: 300px;" oninput="filterHistory()">
+                <button onclick="exportToExcel()" class="btn save-btn" style="box-shadow: 0 2px 4px rgba(34, 197, 94, 0.2);"><i class="fa-solid fa-file-excel"></i> Export Excel</button>
+            </div>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Sheet ID</th>
+                    <th>Entry Time</th>
+                    <th>Date</th>
+                    <th>Shift</th>
+                    <th>Time Frame</th>
+                    <th>Process</th>
+                    <th>Blade Name</th>
+                    <th>Shot Blade</th>
+                    <th>Rebuyoff</th>
+                    <th>Inspector</th>
+                    <th>Bị KT</th>
+                    <th>Note</th>
+                    <th>Total NG</th>
+                    <th>Defect List (Position)</th>
+                </tr>
+            </thead>
+            <tbody id="history-table-body">
+                <!-- Fetched rows go here -->
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Defect Selector Modal Removed -->
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+    function exportToExcel() {
+        const table = document.querySelector('.history-card table');
+        const wb = XLSX.utils.table_to_book(table, { sheet: "History" });
+        XLSX.writeFile(wb, "IPQC_History_" + new Date().toISOString().split('T')[0] + ".xlsx");
+    }
+
+    document.querySelectorAll('.sidebar nav a').forEach(el => el.classList.remove('active'));
+    document.getElementById('nav-ipqc-data').classList.add('active');
+
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById('btn-tab-' + tabId).classList.add('active');
+        
+        document.getElementById('tab-entry').style.display = 'none';
+        document.getElementById('tab-history').style.display = 'none';
+        
+        document.getElementById('tab-' + tabId).style.display = 'block';
+    }
+
+    const DEFECT_LIST = [
+        "Lens Bubble", "Fresnel Yellowing", "White dot", "Black dot", "Epoxy Overflow",
+        "Contamination", "Lack of Epoxy", "Obscuration", "Scratches", "Lens Damaged",
+        "Shiny Line", "Others", "Burrs", "Fiber", "Half cut", "Drop lens top",
+        "Drop lens bot", "Bab mark", "chipped edges( Mẻ)", "Cắt lệch",
+        "Lỗi cố định"
+    ];
+
+    const DEFECT_LABELS = {
+        "White dot": "Chấm trắng",
+        "Lens Bubble": "Bóng khí",
+        "Contamination": "Bụi bẩn",
+        "Lack of Epoxy": "Thiếu liệu",
+        "Epoxy Overflow": "Thừa liệu",
+        "Bab mark": "Va đập",
+        "Scratches": "Xước",
+        "Lens Damaged": "Biến dạng lens",
+        "Black dot": "Chấm đen",
+        "Others": "Other",
+        "chipped edges( Mẻ)": "Mẻ viền",
+        "Half cut": "Halfcut",
+        "Fiber": "Fiber",
+        "Drop lens top": "Drop lens top",
+        "Drop lens bot": "Drop lens bot",
+        "Cắt lệch": "Cắt lệch",
+        "Lỗi cố định": "Lỗi cố định"
+    };
+
+    const PROCESS_DEFECT_MAP = {
+        "demold": ["White dot", "Lens Bubble", "Contamination", "Lack of Epoxy", "Epoxy Overflow", "Bab mark", "Scratches", "Lens Damaged", "Black dot", "Others", "Lỗi cố định"],
+        "demold buyoff": ["White dot", "Lens Bubble", "Contamination", "Lack of Epoxy", "Epoxy Overflow", "Bab mark", "Scratches", "Lens Damaged", "Black dot", "Others", "Lỗi cố định"],
+        "diecut_1": ["chipped edges( Mẻ)", "Half cut", "Fiber", "Drop lens top", "Drop lens bot", "Cắt lệch", "Others", "Lỗi cố định"],
+        "diecut_2": ["chipped edges( Mẻ)", "Half cut", "Fiber", "Drop lens top", "Drop lens bot", "Cắt lệch", "Others", "Lỗi cố định"],
+        "mvi check ur,or": ["White dot", "Lens Bubble", "Contamination", "Lack of Epoxy", "Epoxy Overflow", "Bab mark", "Scratches", "Lens Damaged", "Black dot", "chipped edges( Mẻ)", "Half cut", "Fiber", "Drop lens top", "Drop lens bot", "Cắt lệch", "Others", "Lỗi cố định"]
+    };
+
+    let defectMapData = {};
+
+    function initDefectInputs() {
+        const container = document.getElementById('defect-inputs-container');
+        const containerUR = document.getElementById('defect-inputs-ur');
+        const containerOR = document.getElementById('defect-inputs-or');
+        
+        const generateGrid = (prefix) => {
+            let html = '';
+            DEFECT_LIST.forEach(defect => {
+                const idSafe = defect.replace(/\s+/g, '-').replace(/[^\w-]/g, '');
+                const labelText = DEFECT_LABELS[defect] || defect;
+                html += `
+                    <div class="defect-item defect-item-${prefix}" id="defect-container-${prefix}${idSafe}" style="background: white; padding: 0.4rem; border-radius: 0.4rem; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,0.02);">
+                        <label style="font-weight: 700; font-size: 0.65rem; color: #1e293b; margin-bottom: 0.2rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${labelText}">${labelText}</label>
+                        <div style="display: flex; gap: 0.2rem; flex-direction: column;">
+                            <input type="text" id="defect-input-${prefix}${idSafe}" placeholder="Vị trí (vd: A1)" oninput="updateDefectVisibility()" style="padding: 0.2rem 0.3rem; border-radius: 0.2rem; border: 1px solid #cbd5e1; font-size: 0.65rem; width: 100%; box-sizing: border-box;">
+                        </div>
+                    </div>
+                `;
+            });
+            return html;
+        };
+
+        if (container) container.innerHTML = generateGrid('normal-');
+        if (containerUR) containerUR.innerHTML = generateGrid('ur-');
+        if (containerOR) containerOR.innerHTML = generateGrid('or-');
+
+        // Set today's date
+        document.getElementById('date-input').value = new Date().toISOString().split('T')[0];
+        
+        // Set shift based on current time (7-19 is Day, otherwise Night)
+        const currentHour = new Date().getHours();
+        if (currentHour >= 7 && currentHour < 19) {
+            document.getElementById('shift-input').value = 'Day';
+        } else {
+            document.getElementById('shift-input').value = 'Night';
+        }
+        
+        // Initialize disabled fields based on default process
+        handleProcessChange();
+    }
+
+    function handleProcessChange() {
+        const proc = document.getElementById('process-input').value;
+        const bName = document.getElementById('blade-name-input');
+        const sBlade = document.getElementById('shot-blade-input');
+        const mviPerson = document.getElementById('mvi-person-container');
+        
+        if (proc.toLowerCase().includes('diecut')) {
+            bName.disabled = false;
+            sBlade.disabled = false;
+        } else {
+            bName.disabled = true;
+            bName.value = '';
+            sBlade.disabled = true;
+            sBlade.value = '';
+        }
+        
+        if (proc === 'MVI check UR,OR') {
+            if (mviPerson) mviPerson.style.display = 'flex';
+            document.getElementById('defect-inputs-container').style.display = 'none';
+            document.getElementById('mvi-ur-or-container').style.display = 'flex';
+        } else {
+            if (mviPerson) {
+                mviPerson.style.display = 'none';
+                document.getElementById('mvi-person-input').value = '';
+            }
+            document.getElementById('defect-inputs-container').style.display = 'grid';
+            document.getElementById('mvi-ur-or-container').style.display = 'none';
+        }
+        
+        updateDefectVisibility();
+    }
+
+    function updateDefectVisibility() {
+        const proc = document.getElementById('process-input').value.toLowerCase();
+        const activeDefects = PROCESS_DEFECT_MAP[proc];
+
+        const updatePrefix = (prefix) => {
+            DEFECT_LIST.forEach(defect => {
+                const idSafe = defect.replace(/\s+/g, '-').replace(/[^\w-]/g, '');
+                const container = document.getElementById(`defect-container-${prefix}${idSafe}`);
+                const input = document.getElementById(`defect-input-${prefix}${idSafe}`);
+                
+                if (container) {
+                    if (!activeDefects || activeDefects.includes(defect) || (input && input.value.trim() !== '')) {
+                        container.style.display = 'block';
+                    } else {
+                        container.style.display = 'none';
+                    }
+                }
+            });
+        };
+
+        if (proc === 'mvi check ur,or') {
+            updatePrefix('ur-');
+            updatePrefix('or-');
+        } else {
+            updatePrefix('normal-');
+        }
+    }
+
+    function renderMapState(positions) {
+        defectMapData = positions || {};
+        
+        // Reset all inputs
+        const prefixes = ['normal-', 'ur-', 'or-'];
+        prefixes.forEach(prefix => {
+            DEFECT_LIST.forEach(defect => {
+                const idSafe = defect.replace(/\s+/g, '-').replace(/[^\w-]/g, '');
+                const input = document.getElementById(`defect-input-${prefix}${idSafe}`);
+                if (input) {
+                    input.value = '';
+                }
+            });
+        });
+
+        const positionsByDefectAndType = {};
+        for (let cell in defectMapData) {
+            const fullDefect = defectMapData[cell];
+            if(!positionsByDefectAndType[fullDefect]) {
+                positionsByDefectAndType[fullDefect] = [];
+            }
+            positionsByDefectAndType[fullDefect].push(cell);
+        }
+
+        for (let fullDefect in positionsByDefectAndType) {
+            let baseDefect = fullDefect;
+            let isFixed = false;
+            
+            if (fullDefect.includes(' - Lỗi cố định')) {
+                baseDefect = fullDefect.replace(' - Lỗi cố định', '');
+                isFixed = true;
+            } else if (fullDefect === 'Lỗi cố định') {
+                isFixed = true;
+            }
+            
+            let prefix = 'normal-';
+            if (baseDefect.startsWith('ur-')) { prefix = 'ur-'; baseDefect = baseDefect.substring(3); }
+            else if (baseDefect.startsWith('or-')) { prefix = 'or-'; baseDefect = baseDefect.substring(3); }
+            else if (document.getElementById('process-input').value === 'MVI check UR,OR') {
+                 prefix = 'ur-'; // fallback
+            }
+            
+            if (baseDefect !== 'Lỗi cố định') {
+                const idSafe = baseDefect.replace(/\s+/g, '-').replace(/[^\w-]/g, '');
+                const input = document.getElementById(`defect-input-${prefix}${idSafe}`);
+                
+                if (input) {
+                    let existing = input.value;
+                    let newVals = positionsByDefectAndType[fullDefect].join(', ');
+                    input.value = existing ? existing + ', ' + newVals : newVals;
+                }
+            }
+            
+            if (isFixed) {
+                const fixedIdSafe = 'Lỗi cố định'.replace(/\s+/g, '-').replace(/[^\w-]/g, '');
+                const fixedInput = document.getElementById(`defect-input-${prefix}${fixedIdSafe}`);
+                if (fixedInput) {
+                    let existing = fixedInput.value;
+                    let newVals = positionsByDefectAndType[fullDefect].join(', ');
+                    fixedInput.value = existing ? existing + ', ' + newVals : newVals;
+                }
+            }
+        }
+        
+        updateDefectVisibility();
+    }
+
+    async function searchSheet() {
+        const sheetId = document.getElementById('sheet-id-input').value.trim();
+        if (!sheetId) {
+            alert('Please enter a Sheet ID');
+            return;
+        }
+
+        document.getElementById('initial-msg').style.display = 'none';
+        document.getElementById('result-container').style.display = 'none';
+        document.getElementById('loading-msg').style.display = 'block';
+
+        try {
+            const res = await fetch(`/api/ipqc/report/sheet/${encodeURIComponent(sheetId)}`);
+            document.getElementById('loading-msg').style.display = 'none';
+            document.getElementById('result-container').style.display = 'block';
+            
+            if (res.ok) {
+                const data = await res.json();
+                
+                if (!confirm(`Sheet ID "${sheetId}" đã được check. Bạn có chắc chắn muốn tiếp tục xem/sửa không?`)) {
+                    document.getElementById('result-container').style.display = 'none';
+                    return;
+                }
+
+                document.getElementById('date-input').value = data.date;
+                if(data.shift !== undefined) document.getElementById('shift-input').value = data.shift;
+                if(data.time_frame !== undefined) document.getElementById('time-frame-input').value = data.time_frame;
+                if(data.process !== undefined) document.getElementById('process-input').value = data.process;
+                if(data.inspector !== undefined) document.getElementById('inspector-input').value = data.inspector;
+                if(data.blade_name !== undefined) document.getElementById('blade-name-input').value = data.blade_name;
+                if(data.shot_blade !== undefined) document.getElementById('shot-blade-input').value = data.shot_blade;
+                if(data.rebuyoff !== undefined) document.getElementById('rebuyoff-input').value = data.rebuyoff;
+                if(data.Note !== undefined) document.getElementById('note-input').value = data.Note;
+                if(data.mvi_person !== undefined) document.getElementById('mvi-person-input').value = data.mvi_person;
+                
+                handleProcessChange(); // Update enabled/disabled fields after loading
+                
+                renderMapState(data.defect_positions);
+            } else {
+                // Not found, just show empty map for manual entry
+                renderMapState({});
+            }
+            document.getElementById('loading-msg').style.display = 'none';
+            document.getElementById('result-container').style.display = 'block';
+            document.getElementById('btn-save').style.display = 'block';
+        } catch (e) {
+            document.getElementById('loading-msg').style.display = 'none';
+            document.getElementById('result-container').style.display = 'block';
+            document.getElementById('btn-save').style.display = 'block';
+            renderMapState({});
+        }
+    }
+
+    async function saveData() {
+        const sheetId = document.getElementById('sheet-id-input').value.trim();
+        if (!sheetId) { alert('Please enter a Sheet ID'); return; }
+
+        const buildPayload = (processName, prefix) => {
+            const defectPositions = {};
+            const defectsCount = {};
+
+            // First pass: Normal defects
+            DEFECT_LIST.forEach(defect => {
+                if (defect === 'Lỗi cố định') return;
+                
+                const idSafe = defect.replace(/\s+/g, '-').replace(/[^\w-]/g, '');
+                const input = document.getElementById(`defect-input-${prefix}${idSafe}`);
+                
+                if (input && input.value.trim() !== '') {
+                    const points = input.value.split(',').map(p => p.trim().toUpperCase()).filter(p => p);
+                    points.forEach(p => defectPositions[p] = defect);
+                    defectsCount[defect] = (defectsCount[defect] || 0) + points.length;
+                }
+            });
+
+            // Second pass: Apply Lỗi cố định modifiers
+            const fixedIdSafe = 'Lỗi cố định'.replace(/\s+/g, '-').replace(/[^\w-]/g, '');
+            const fixedInput = document.getElementById(`defect-input-${prefix}${fixedIdSafe}`);
+            if (fixedInput && fixedInput.value.trim() !== '') {
+                const fixedPoints = fixedInput.value.split(',').map(p => p.trim().toUpperCase()).filter(p => p);
+                fixedPoints.forEach(p => {
+                    if (defectPositions[p]) {
+                        defectPositions[p] = defectPositions[p] + ' - Lỗi cố định';
+                    } else {
+                        defectPositions[p] = 'Lỗi cố định';
+                    }
+                });
+                defectsCount['Lỗi cố định'] = fixedPoints.length;
+            }
+
+            return {
+                date: document.getElementById('date-input').value,
+                shift: document.getElementById('shift-input').value,
+                time_frame: document.getElementById('time-frame-input').value,
+                process: processName,
+                inspector: document.getElementById('inspector-input').value.trim(),
+                shot_blade: document.getElementById('shot-blade-input').value,
+                blade_name: document.getElementById('blade-name-input').value,
+                rebuyoff: document.getElementById('rebuyoff-input').value,
+                note: document.getElementById('note-input').value,
+                mvi_person: document.getElementById('mvi-person-input') ? document.getElementById('mvi-person-input').value : '',
+                sheet_id: sheetId,
+                total_input: 63,
+                defects: defectsCount,
+                defect_positions: defectPositions
+            };
+        };
+
+        const payloads = [];
+        const processVal = document.getElementById('process-input').value;
+
+        if (processVal === 'MVI check UR,OR') {
+            payloads.push(buildPayload('MVI check UR', 'ur-'));
+            payloads.push(buildPayload('MVI check OR', 'or-'));
+        } else {
+            payloads.push(buildPayload(processVal, 'normal-'));
+        }
+
+        try {
+            let success = true;
+            for (const p of payloads) {
+                const res = await fetch('/api/ipqc/data/manual', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(p)
+                });
+                if (!res.ok) success = false;
+            }
+            if (success) {
+                alert('Data saved successfully!');
+                fetchRecent();
+                
+                // Keep user inputs for continuous batch entry
+                document.getElementById('sheet-id-input').value = '';
+                
+                document.getElementById('result-container').style.display = 'none';
+                document.getElementById('btn-save').style.display = 'none';
+                document.getElementById('initial-msg').style.display = 'block';
+                renderMapState({});
+            } else {
+                alert('Failed to save data. See console for details.');
+            }
+        } catch (e) {
+            console.error(e);
+            alert('Network error while saving data.');
+        }
+    }
+
+    async function fetchRecent() {
+        try {
+            const res = await fetch('/api/ipqc/data');
+            if (res.ok) {
+                const data = await res.json();
+                
+                // Populate datalists
+                const uniqueInspectors = new Set();
+                const uniqueShotBlades = new Set();
+                const uniqueBladeNames = new Set();
+                const uniqueMviPersons = new Set();
+                data.forEach(item => {
+                    const insp = item['Ngi KT'] || item['người kiểm tra'] || item['inspector'] || '';
+                    if (insp.trim() !== '') uniqueInspectors.add(insp.trim());
+                    const sb = item['Shot blade'] || item['shot blade'] || item['shot_blade'] || '';
+                    if (sb.trim() !== '') uniqueShotBlades.add(sb.trim());
+                    const bn = item['Blade Name'] || item['blade name'] || item['blade_name'] || '';
+                    if (bn.trim() !== '') uniqueBladeNames.add(bn.trim());
+                    const mvi = item['Ngi bị KT'] || item['mvi_person'] || item['Người bị kiểm tra'] || '';
+                    if (mvi.trim() !== '') uniqueMviPersons.add(mvi.trim());
+                });
+                
+                const datalist = document.getElementById('inspector-list');
+                if (datalist) {
+                    datalist.innerHTML = '';
+                    uniqueInspectors.forEach(insp => {
+                        const option = document.createElement('option');
+                        option.value = insp;
+                        datalist.appendChild(option);
+                    });
+                }
+
+                const sbList = document.getElementById('shot-blade-list');
+                if (sbList) {
+                    sbList.innerHTML = '';
+                    uniqueShotBlades.forEach(sb => {
+                        const option = document.createElement('option');
+                        option.value = sb;
+                        sbList.appendChild(option);
+                    });
+                }
+
+                const bnList = document.getElementById('blade-name-list');
+                if (bnList) {
+                    bnList.innerHTML = '';
+                    uniqueBladeNames.forEach(bn => {
+                        const option = document.createElement('option');
+                        option.value = bn;
+                        bnList.appendChild(option);
+                    });
+                }
+
+                const mviList = document.getElementById('mvi-person-list');
+                if (mviList) {
+                    mviList.innerHTML = '';
+                    uniqueMviPersons.forEach(mvi => {
+                        const option = document.createElement('option');
+                        option.value = mvi;
+                        mviList.appendChild(option);
+                    });
+                }
+
+                const tbody = document.getElementById('history-table-body');
+                tbody.innerHTML = '';
+                const manualsRaw = data.filter(d => d._source_file && d._source_file.startsWith('Manual_Entry')).slice(0, 50);
+                
+                const groupedManuals = {};
+                manualsRaw.forEach(d => {
+                    const id = d.ID || d.id || d.Sheet_ID || 'Unknown';
+                    const uploadDate = d['_upload_date'] || '';
+                    const groupKey = id + '_' + uploadDate;
+                    
+                    if (!groupedManuals[groupKey]) {
+                        groupedManuals[groupKey] = JSON.parse(JSON.stringify(d));
+                        const proc = (d['Công đoạn'] || d.process || '').toLowerCase();
+                        if (proc.includes('mvi')) {
+                            let prefix = '';
+                            if (proc.includes('ur')) prefix = 'ur-';
+                            else if (proc.includes('or')) prefix = 'or-';
+                            const dp = groupedManuals[groupKey].defect_positions || {};
+                            for (let k in dp) {
+                                dp[k] = prefix ? prefix + dp[k] : dp[k];
+                            }
+                        }
+                    } else {
+                        const base = groupedManuals[groupKey];
+                        const proc1 = (base['Công đoạn'] || base.process || '').toLowerCase();
+                        const proc2 = (d['Công đoạn'] || d.process || '').toLowerCase();
+                        if (proc1.includes('mvi') && proc2.includes('mvi') && proc1 !== proc2) {
+                            base['Công đoạn'] = 'MVI check UR,OR';
+                        }
+                        base['Tổng lỗi'] = (base['Tổng lỗi'] || 0) + (d['Tổng lỗi'] || 0);
+                        
+                        let prefix = '';
+                        if (proc2.includes('ur')) prefix = 'ur-';
+                        else if (proc2.includes('or')) prefix = 'or-';
+                        const dp = d.defect_positions || {};
+                        for (let k in dp) {
+                            base.defect_positions[k] = prefix ? prefix + dp[k] : dp[k];
+                        }
+                    }
+                });
+
+                const manuals = Object.values(groupedManuals).slice(0, 20);
+                
+                if (manuals.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="14" style="text-align: center; color: #94a3b8;">No recent manual entries.</td></tr>';
+                    return;
+                }
+                
+                manuals.forEach(d => {
+                    const id = d.ID || d.id || d.Sheet_ID || 'Unknown';
+                    const uploadDate = d['_upload_date'] || '';
+                    const shift = d.Ca || '';
+                    const tf = d['Time frame'] || d.time_frame || '';
+                    const process = d['Công đoạn'] || d.process || '';
+                    const bn = d['Blade Name'] || d.blade_name || '';
+                    const sb = d['Shot blade'] || d.shot_blade || '';
+                    const rebuyoff = d['Rebuyoff'] || d.rebuyoff || '';
+                    const inspector = d['Ngi KT'] || d['người kiểm tra'] || d.inspector || '';
+                    const mviPerson = d['Ngi bị KT'] || d['mvi_person'] || d['Người bị kiểm tra'] || '';
+                    const note = d['Note'] || d.note || '';
+                    const totalNg = d['Tổng lỗi'] || 0;
+                    
+                    let defectListHtml = '';
+                    if (d.defect_positions) {
+                        for (let cell in d.defect_positions) {
+                            defectListHtml += `<span class="defect-list-badge">${cell}: ${d.defect_positions[cell]}</span> `;
+                        }
+                    }
+                    
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td style="white-space: nowrap;">
+                            <button onclick="deleteSheet('${id}')" style="background: transparent; border: none; color: var(--danger); cursor: pointer; padding: 0.2rem; font-size: 1rem;" title="Delete Entry"><i class="fa-solid fa-trash-can"></i></button>
+                            <span style="font-weight: bold; color: var(--primary); cursor: pointer; margin-left: 0.5rem;" onclick="loadFromHistory('${id}')">${id}</span>
+                        </td>
+                        <td>${uploadDate}</td>
+                        <td>${d.Date || ''}</td>
+                        <td>${shift}</td>
+                        <td>${tf}</td>
+                        <td>${process}</td>
+                        <td>${bn}</td>
+                        <td>${sb}</td>
+                        <td>${rebuyoff}</td>
+                        <td>${inspector}</td>
+                        <td style="color:var(--primary); font-weight:bold;">${mviPerson}</td>
+                        <td>${note}</td>
+                        <td style="color:var(--danger);font-weight:bold">${totalNg}</td>
+                        <td>${defectListHtml}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+        } catch (e) {
+            console.error('Failed to fetch recent data', e);
+        }
+    }
+
+    function loadFromHistory(sheetId) {
+        switchTab('entry');
+        document.getElementById('sheet-id-input').value = sheetId;
+        searchSheet();
+    }
+
+    function filterHistory() {
+        const query = document.getElementById('history-search-input').value.toLowerCase();
+        const rows = document.querySelectorAll('#history-table-body tr');
+        rows.forEach(row => {
+            if (row.innerText.toLowerCase().includes(query)) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    }
+
+    // Call initDefectInputs when loaded
+    window.addEventListener('DOMContentLoaded', initDefectInputs);
+
+    async function deleteSheet(id) {
+        if (!confirm(`Bạn có chắc chắn muốn xóa dữ liệu của Sheet ID: ${id}? Hành động này không thể hoàn tác.`)) return;
+        
+        try {
+            const res = await fetch(`/api/ipqc/data/files/Manual_Entry_${encodeURIComponent(id)}`, {
+                method: 'DELETE'
+            });
+            if (res.ok) {
+                fetchRecent();
+            } else {
+                alert('Xóa thất bại. Vui lòng thử lại.');
+            }
+        } catch (e) {
+            console.error('Lỗi khi xóa', e);
+            alert('Lỗi mạng khi xóa.');
+        }
+    }
+
+    initDefectInputs();
+    fetchRecent();
+    
+    document.getElementById('sheet-id-input').addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') searchSheet();
+    });
+
+</script>
+{% endblock %}

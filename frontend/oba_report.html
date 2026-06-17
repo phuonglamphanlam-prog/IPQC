@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+
+{% block title %}OBA Report - History{% endblock %}
+{% block header %}OBA Inspection History{% endblock %}
+
+{% block extra_css %}
+<style>
+    .table-container {
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        overflow: hidden;
+        margin-top: 1rem;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+        font-size: 0.9rem;
+    }
+    th {
+        background: #f8fafc;
+        padding: 1rem;
+        color: #475569;
+        font-weight: 600;
+        text-transform: uppercase;
+        font-size: 0.8rem;
+        border-bottom: 2px solid #e2e8f0;
+    }
+    td {
+        padding: 1rem;
+        border-bottom: 1px solid #e2e8f0;
+        color: #1e293b;
+        vertical-align: middle;
+    }
+    tr:hover {
+        background-color: #f1f5f9;
+    }
+    .badge-pass {
+        background-color: #dcfce7;
+        color: #166534;
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        font-weight: 700;
+        font-size: 0.85rem;
+    }
+    .badge-fail {
+        background-color: #fee2e2;
+        color: #991b1b;
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        font-weight: 700;
+        font-size: 0.85rem;
+    }
+    .badge-process {
+        background-color: #e0e7ff;
+        color: #3730a3;
+        padding: 0.2rem 0.5rem;
+        border-radius: 4px;
+        font-weight: 600;
+        font-size: 0.8rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 1400px; margin: 0 auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 1rem;">
+        <div style="display: flex; align-items: center; gap: 1.5rem;">
+            <h3 style="margin: 0; color: #1e293b; font-size: 1.25rem; display: flex; align-items: center;"><i class="fa-solid fa-chart-pie" style="color: var(--primary); margin-right: 10px;"></i> Inspection Dashboard</h3>
+            <div style="display: flex; align-items: center; gap: 12px; font-size: 0.85rem; font-weight: 700; color: #475569; background: #f8fafc; padding: 6px 16px; border-radius: 20px; border: 1px solid #e2e8f0;">
+                <div style="display: flex; align-items: center; gap: 6px;"><div style="width: 14px; height: 14px; background: #10b981; border-radius: 3px;"></div> PASS</div>
+                <div style="display: flex; align-items: center; gap: 6px;"><div style="width: 14px; height: 14px; background: #ef4444; border-radius: 3px;"></div> FAIL</div>
+            </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: #475569; background: #f8fafc; padding: 4px 12px; border-radius: 6px; border: 1px solid #e2e8f0;">
+                <label style="font-weight: 600;">Từ ngày:</label>
+                <input type="date" id="oba-start-date" style="padding: 0.3rem 0.5rem; border: 1px solid #cbd5e1; border-radius: 4px; font-family: inherit; font-size: 0.85rem; outline: none;">
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: #475569; background: #f8fafc; padding: 4px 12px; border-radius: 6px; border: 1px solid #e2e8f0;">
+                <label style="font-weight: 600;">Đến ngày:</label>
+                <input type="date" id="oba-end-date" style="padding: 0.3rem 0.5rem; border: 1px solid #cbd5e1; border-radius: 4px; font-family: inherit; font-size: 0.85rem; outline: none;">
+            </div>
+            <button onclick="loadHistory()" style="padding: 0.55rem 1rem; background: var(--primary); border: none; border-radius: 6px; cursor: pointer; font-weight: 600; color: white; display: flex; align-items: center; gap: 8px; transition: 0.2s; font-size: 0.85rem; box-shadow: 0 4px 6px -1px rgba(99, 102, 241, 0.4);">
+                <i class="fa-solid fa-magnifying-glass"></i> Lọc
+            </button>
+            <button onclick="document.getElementById('oba-start-date').value=''; document.getElementById('oba-end-date').value=''; loadHistory();" style="padding: 0.55rem 1rem; background: white; border: 1px solid #cbd5e1; border-radius: 6px; cursor: pointer; font-weight: 600; color: #475569; display: flex; align-items: center; gap: 8px; transition: 0.2s; font-size: 0.85rem;">
+                <i class="fa-solid fa-rotate-right"></i> Làm mới
+            </button>
+        </div>
+    </div>
+
+    <!-- Charts Section -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+        <!-- OBA Chart -->
+        <div style="background: white; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); padding: 1.5rem; position: relative;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h3 style="margin: 0; color: #1e293b; font-size: 1.1rem;"><i class="fa-solid fa-chart-column" style="color: var(--primary); margin-right: 8px;"></i> OBA Results</h3>
+            </div>
+            <div id="chart-oba" style="min-height: 350px;"></div>
+        </div>
+        <!-- OQC Chart -->
+        <div style="background: white; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); padding: 1.5rem; position: relative;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h3 style="margin: 0; color: #1e293b; font-size: 1.1rem;"><i class="fa-solid fa-chart-column" style="color: #8b5cf6; margin-right: 8px;"></i> OQC Results</h3>
+            </div>
+            <div id="chart-oqc" style="min-height: 350px;"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Initialize dates to current month
+    document.addEventListener("DOMContentLoaded", () => {
+        const today = new Date();
+        const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+        
+        document.getElementById('oba-end-date').value = today.toISOString().split('T')[0];
+        document.getElementById('oba-start-date').value = firstDay.toISOString().split('T')[0];
+    });
+
+    async function loadHistory() {
+        try {
+            const startDate = document.getElementById('oba-start-date').value;
+            const endDate = document.getElementById('oba-end-date').value;
+            let url = '/api/oba/data/history';
+            const params = new URLSearchParams();
+            if (startDate) params.append('start_date', startDate);
+            if (endDate) params.append('end_date', endDate);
+            
+            if (params.toString()) {
+                url += '?' + params.toString();
+            }
+
+            const response = await fetch(url);
+            const data = await response.json();
+            
+            if (data.length === 0) {
+                document.getElementById('chart-oba').innerHTML = '<div style="color: #94a3b8; text-align: center; padding-top: 50px;"><i class="fa-solid fa-box-open fa-2x" style="display:block; margin-bottom: 10px;"></i> No records found.</div>';
+                document.getElementById('chart-oqc').innerHTML = '<div style="color: #94a3b8; text-align: center; padding-top: 50px;"><i class="fa-solid fa-box-open fa-2x" style="display:block; margin-bottom: 10px;"></i> No records found.</div>';
+                return;
+            }
+
+            // Render Charts
+            const obaData = data.filter(d => (d.process || '').trim().toUpperCase() === 'OBA').reverse();
+            const oqcData = data.filter(d => (d.process || '').trim().toUpperCase() === 'OQC').reverse();
+
+            const prepareChartData = (records) => {
+                return records.map(r => ({
+                    lot_id: r.lot_id || '-',
+                    date: r.inspection_date || (r._inspection_date ? String(r._inspection_date).split(' ')[0] : '-'),
+                    defect_qty: parseInt(r.defect_qty) || 0,
+                    lot_qty: Number(r.quantity_lot) || 0,
+                    qty_check: Number(r.qty_check) || 0,
+                    note: r.note || '-',
+                    isPass: r.result === 'PASS'
+                }));
+            };
+
+            const obaChartData = prepareChartData(obaData);
+            const obaCategories = obaChartData.map(d => [d.lot_id, d.date]);
+            
+            const oqcChartData = prepareChartData(oqcData);
+            const oqcCategories = oqcChartData.map(d => [d.lot_id, d.date]);
+
+            if (window.obaChart) window.obaChart.destroy();
+            if (window.oqcChart) window.oqcChart.destroy();
+
+            window.obaChart = renderChart('#chart-oba', obaChartData, obaCategories);
+            window.oqcChart = renderChart('#chart-oqc', oqcChartData, oqcCategories);
+
+        } catch (error) {
+            console.error('Error fetching history:', error);
+            document.getElementById('chart-oba').innerHTML = '<div style="color: #ef4444; text-align: center; padding-top: 50px;">Failed to load charts.</div>';
+            document.getElementById('chart-oqc').innerHTML = '<div style="color: #ef4444; text-align: center; padding-top: 50px;">Failed to load charts.</div>';
+        }
+    }
+
+    function renderChart(elementId, seriesData, categories) {
+        if (seriesData.length === 0) {
+            document.querySelector(elementId).innerHTML = '<div style="color: #94a3b8; text-align: center; padding-top: 50px; font-weight: 500;">No data available for this process</div>';
+            return null;
+        }
+
+        const options = {
+            series: [{
+                name: "Số lượng Lot",
+                data: seriesData.map(d => d.lot_qty)
+            }],
+            chart: {
+                type: 'bar',
+                height: 350,
+                toolbar: { show: false },
+                fontFamily: 'Inter, sans-serif'
+            },
+            plotOptions: {
+                bar: {
+                    borderRadius: 4,
+                    columnWidth: '50%',
+                    distributed: true
+                }
+            },
+            colors: seriesData.map(d => d.isPass ? '#10b981' : '#ef4444'),
+            legend: {
+                show: false
+            },
+            dataLabels: {
+                enabled: true,
+                formatter: function (val) {
+                    return Number(val).toLocaleString();
+                },
+                style: {
+                    fontSize: '12px',
+                    fontWeight: 'bold',
+                    colors: ['#fff']
+                }
+            },
+            xaxis: {
+                categories: categories,
+                labels: {
+                    style: { fontSize: '11px', fontWeight: 600, colors: '#64748b' },
+                    hideOverlappingLabels: false
+                }
+            },
+            tooltip: {
+                custom: function({series, seriesIndex, dataPointIndex, w}) {
+                    const data = seriesData[dataPointIndex];
+                    const status = data.isPass ? '<span style="color:#10b981;font-weight:900;background:#d1fae5;padding:2px 8px;border-radius:4px;">PASS</span>' : '<span style="color:#ef4444;font-weight:900;background:#fee2e2;padding:2px 8px;border-radius:4px;">FAIL</span>';
+                    return `
+                        <div style="padding: 12px; background: white; border: 1px solid #e2e8f0; border-radius: 8px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); min-width: 200px;">
+                            <div style="font-weight:800; color:#1e293b; margin-bottom: 8px; font-size: 1.1rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">Lot: ${data.lot_id}</div>
+                            <div style="font-size:0.85rem; color:#475569; margin-bottom: 4px;"><i class="fa-solid fa-calendar-day" style="width:16px;"></i> Ngày: <b>${data.date}</b></div>
+                            <div style="font-size:0.85rem; color:#475569; margin-bottom: 4px;"><i class="fa-solid fa-boxes-stacked" style="width:16px;"></i> Số lượng Lot: <b>${Number(data.lot_qty).toLocaleString()}</b></div>
+                            <div style="font-size:0.85rem; color:#475569; margin-bottom: 4px;"><i class="fa-solid fa-microscope" style="width:16px;"></i> SL Kiểm tra: <b>${Number(data.qty_check).toLocaleString()}</b></div>
+                            <div style="font-size:0.85rem; color:#475569; margin-bottom: 4px;"><i class="fa-solid fa-bug" style="width:16px;"></i> Số lỗi (Defects): <b style="color: #ef4444; font-size: 1rem;">${data.defect_qty}</b></div>
+                            <div style="font-size:0.85rem; color:#475569; margin-bottom: 8px;"><i class="fa-solid fa-comment-dots" style="width:16px;"></i> Ghi chú (Note): <b>${data.note}</b></div>
+                            <div style="font-size:0.9rem; margin-top: 8px; border-top: 1px dashed #cbd5e1; padding-top: 8px; display: flex; align-items: center; justify-content: space-between;">
+                                <span>Đánh giá:</span> ${status}
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+        };
+        const chart = new ApexCharts(document.querySelector(elementId), options);
+        chart.render();
+        return chart;
+    }
+
+    // Load data on page load
+    document.addEventListener('DOMContentLoaded', loadHistory);
+</script>
+{% endblock %}

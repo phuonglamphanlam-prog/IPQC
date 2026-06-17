@@ -1,0 +1,1277 @@
+{% extends "base.html" %}
+
+{% block title %}IPQC Dashboard - Analytics{% endblock %}
+{% block header %}IPQC Performance Analytics{% endblock %}
+
+{% block extra_css %}
+    :root {
+        --primary: #6366f1;
+        --glass: rgba(255, 255, 255, 0.03);
+        --glass-border: rgba(255, 255, 255, 0.08);
+    }
+
+    header { display: none; }
+    .layout-grid { display: flex; gap: 1.5rem; height: calc(100vh - 5rem); }
+    .main-content-card { flex: 3; min-width: 0; }
+    .right-panel { flex: 1; min-width: 160px; max-width: 180px; overflow-y: auto; transition: all 0.3s ease; }
+    .right-panel.collapsed { min-width: 0; max-width: 0; padding: 0 !important; margin: 0 !important; border: none; opacity: 0; overflow: hidden; }
+    .card-flex { display: flex; flex-direction: column; overflow: hidden; }
+
+    /* Replica Grid Styling */
+    .replica-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 4px;
+        width: 100%;
+        max-width: 300px;
+        margin: 0 auto;
+    }
+    .replica-cell {
+        aspect-ratio: 1;
+        border-radius: 4px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: #1e293b;
+        font-weight: bold;
+    }
+    .replica-cell .cell-id { font-size: 0.65rem; color: #475569; font-weight: 600; margin-bottom: 2px; }
+    .replica-cell .cell-value { font-size: 0.95rem; }
+
+    /* Tabs */
+    .tabs-container {
+        display: flex; gap: 0.5rem; margin-bottom: 1rem; overflow-x: auto; padding-bottom: 0.5rem;
+    }
+    .tab-btn {
+        padding: 0.6rem 1.2rem;
+        background: #e2e8f0;
+        border: none;
+        border-radius: 0.5rem;
+        font-weight: 600;
+        color: #475569;
+        cursor: pointer;
+        transition: all 0.2s;
+        white-space: nowrap;
+    }
+    .tab-btn:hover { background: #cbd5e1; }
+    .tab-btn.active {
+        background: var(--primary);
+        color: white;
+        box-shadow: 0 4px 6px -1px rgba(99, 102, 241, 0.4);
+    }
+    .sub-tab-btn {
+        padding: 0.4rem 0.8rem;
+        background: transparent;
+        border: none;
+        border-bottom: 2px solid transparent;
+        font-weight: 600;
+        color: #64748b;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    .sub-tab-btn:hover { color: var(--primary); }
+    .sub-tab-btn.active {
+        color: var(--primary);
+        border-bottom-color: var(--primary);
+    }
+    .process-pane { display: none; height: 100%; }
+    .process-pane.active { display: flex; flex-direction: column; }
+    .sub-pane { display: none; height: 100%; }
+    .sub-pane.active { display: flex; }
+
+    /* Main Display Card (Blink Blink) */
+    .main-card {
+        background: linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(241,245,249,0.95) 100%);
+        backdrop-filter: blur(20px);
+        border: 1px solid var(--glass-border);
+        border-radius: 1rem;
+        padding: 1.5rem 2rem;
+        position: relative;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.1);
+    }
+
+    /* Inner KPI */
+    .kpi-col-inner { width: 140px; display: flex; flex-direction: column; gap: 0.5rem; justify-content: space-between; }
+    .kpi-card-inner { background: rgba(255, 255, 255, 0.4); border: 1px solid rgba(0, 0, 0, 0.05); border-radius: 12px; padding: 0.5rem; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; transition: transform 0.2s ease; }
+    .kpi-card-inner:hover { transform: translateY(-2px); background: rgba(241, 245, 249, 0.8); }
+    .kpi-card-inner label { color: #64748b; font-size: 0.6rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0px; margin-bottom: 0.2rem; text-align: center; }
+    .kpi-card-inner span { font-size: 1.1rem; font-weight: 800; color: #0f172a; line-height: 1; }
+
+    .stage-title { text-align: center; margin-bottom: 1rem; }
+    .stage-title h2 { font-size: 1.8rem; font-weight: 800; color: #0f172a; letter-spacing: -0.5px; }
+
+    .chart-container { flex: 1; display: flex; gap: 1.5rem; }
+{% endblock %}
+
+{% block content %}
+<div class="layout-grid">
+    <!-- Dashboard Container -->
+    <div class="card card-flex main-content-card" style="margin: 0; background: transparent; border: none; box-shadow: none;">
+        <div id="dashboard-container" style="overflow-y: auto; flex: 1;">
+            <!-- Process dashboards will be injected here -->
+        </div>
+    </div>
+
+    <!-- Quick Tools Vertical Column -->
+    <div style="display: flex; flex-direction: column; gap: 0.5rem; width: 110px; padding-top: 0.5rem;">
+        <select id="tabs-header" onchange="switchTab(this.value)" style="width: 100%; padding: 0.4rem 0.6rem; border-radius: 0.4rem; background: var(--primary); border: none; font-weight: 600; color: white; outline: none; cursor: pointer; font-size: 0.85rem; box-shadow: 0 4px 6px -1px rgba(99, 102, 241, 0.4);"></select>
+        <button onclick="toggleFilters()" class="tab-btn" style="width: 100%; background: white; border: 1px solid var(--primary); color: var(--primary); display: flex; align-items: center; justify-content: center; gap: 0.4rem; font-size: 0.85rem; padding: 0.4rem 0.6rem; border-radius: 0.4rem; cursor: pointer; transition: all 0.2s;"><i class="fa-solid fa-filter"></i> Filters</button>
+    </div>
+
+    <!-- Right Panel (Filters) -->
+    <div class="card card-flex right-panel collapsed" id="filter-panel" style="gap: 0.75rem; padding: 0.75rem;">
+        <div>
+            <h3 style="margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.4rem; font-size: 0.95rem;"><i class="fa-solid fa-filter"></i> Filters</h3>
+            <div style="display: flex; flex-direction: column; gap: 0.2rem; margin-bottom: 0.5rem;">
+                <label style="font-size: 0.75rem; font-weight: 500; color: var(--text-muted);">From Date</label>
+                <input type="date" id="start-d" style="background: #ffffff; border: 1px solid var(--glass-border); padding: 0.35rem 0.4rem; border-radius: 0.3rem; color: var(--text-main); font-size: 0.75rem;">
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 0.2rem; margin-bottom: 0.5rem;">
+                <label style="font-size: 0.75rem; font-weight: 500; color: var(--text-muted);">To Date</label>
+                <input type="date" id="end-d" style="background: #ffffff; border: 1px solid var(--glass-border); padding: 0.35rem 0.4rem; border-radius: 0.3rem; color: var(--text-main); font-size: 0.75rem;">
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 0.2rem; margin-bottom: 0.5rem;">
+                <label style="font-size: 0.75rem; font-weight: 500; color: var(--text-muted);">Shift (Ca)</label>
+                <select id="shift-s" style="background: #ffffff; border: 1px solid var(--glass-border); padding: 0.35rem 0.4rem; border-radius: 0.3rem; color: var(--text-main); font-size: 0.75rem;"><option value="">All</option></select>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 0.2rem; margin-bottom: 0.5rem;">
+                <label style="font-size: 0.75rem; font-weight: 500; color: var(--text-muted);">Process</label>
+                <select id="proc-s" style="background: #ffffff; border: 1px solid var(--glass-border); padding: 0.35rem 0.4rem; border-radius: 0.3rem; color: var(--text-main); font-size: 0.75rem;"><option value="">All</option></select>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 0.2rem; margin-bottom: 0.75rem;">
+                <label style="font-size: 0.75rem; font-weight: 500; color: var(--text-muted);">Lệnh (WO)</label>
+                <select id="lenh-s" style="background: #ffffff; border: 1px solid var(--glass-border); padding: 0.35rem 0.4rem; border-radius: 0.3rem; color: var(--text-main); font-size: 0.75rem;"><option value="">All</option></select>
+            </div>
+            <button onclick="loadData()" style="width: 100%; padding: 0.4rem; font-size: 0.8rem; border-radius: 0.3rem;"><i class="fa-solid fa-rotate-right" style="margin-right: 4px;"></i>Apply</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.querySelectorAll('.sidebar nav a').forEach(el => el.classList.remove('active'));
+    document.getElementById('nav-ipqc-dashboard').classList.add('active');
+
+    let chartMap = {};
+
+    function resetChart(id, selector) {
+        if (chartMap[id]) {
+            const el = document.querySelector(selector);
+            if (el) {
+                const st = el.style.cssText;
+                const cl = el.className;
+                chartMap[id].destroy();
+                el.style.cssText = st;
+                el.className = cl;
+            }
+        }
+    }
+
+    let allProcesses = [];
+
+    async function setup() {
+        const res = await fetch('/api/ipqc/report/filters');
+        const filters = await res.json();
+        
+        if (filters.dates && filters.dates.length > 0) {
+            const sortedDates = filters.dates.sort().reverse();
+            const latestDate = sortedDates[0];
+            const startDate = sortedDates[Math.min(4, sortedDates.length - 1)]; // Last 5 days
+            document.getElementById('start-d').value = startDate;
+            document.getElementById('end-d').value = latestDate;
+        }
+
+        filters.shifts.forEach(v => document.getElementById('shift-s').innerHTML += `<option value="${v}">${v}</option>`);
+        filters.processes.forEach(v => {
+            if (v && v.toLowerCase() !== 'unknown') {
+                allProcesses.push(v);
+                document.getElementById('proc-s').innerHTML += `<option value="${v}">${v}</option>`;
+            }
+        });
+        if (filters.lenhs) {
+            filters.lenhs.forEach(v => document.getElementById('lenh-s').innerHTML += `<option value="${v}">${v}</option>`);
+        }
+        loadData();
+    }
+
+    function switchTab(index) {
+        document.querySelectorAll('.process-pane').forEach(pane => pane.classList.remove('active'));
+        
+        const selectedPane = document.getElementById(`process-pane-${index}`);
+        if (selectedPane) selectedPane.classList.add('active');
+        
+        const dropdown = document.getElementById('tabs-header');
+        if (dropdown && dropdown.value !== String(index)) dropdown.value = index;
+        
+        // Trigger resize so ApexCharts adjusts width correctly when becoming visible
+        setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+    }
+
+    function switchSubTab(processIndex, tabName) {
+        // Find the specific process pane
+        const pane = document.getElementById(`process-pane-${processIndex}`);
+        if (!pane) return;
+
+        // Reset all buttons and panes inside this process pane
+        pane.querySelectorAll('.sub-tab-btn').forEach(btn => btn.classList.remove('active'));
+        pane.querySelectorAll('.sub-pane').forEach(p => p.classList.remove('active'));
+
+        // Activate the selected tab
+        const selectedBtn = pane.querySelector(`#btn-${tabName}-${processIndex}`);
+        const selectedPane = pane.querySelector(`#pane-${tabName}-${processIndex}`);
+
+        if (selectedBtn) selectedBtn.classList.add('active');
+        if (selectedPane) selectedPane.classList.add('active');
+
+        // Trigger resize for ApexCharts
+        setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+    }
+
+    function toggleFilters() {
+        const panel = document.getElementById('filter-panel');
+        panel.classList.toggle('collapsed');
+        // Dispatch resize event after transition completes so charts can expand/shrink
+        setTimeout(() => window.dispatchEvent(new Event('resize')), 350);
+    }
+
+    function createDashboardCardHTML(processName, index) {
+        const isDiecut = processName.toLowerCase().includes('diecut');
+        const summaryTabName = isDiecut ? 'Blade Summary' : 'Replica Summary';
+        const summaryH4 = isDiecut ? 'BLADE SUMMARY' : 'REPLICA SUMMARY';
+        const col1 = isDiecut ? 'Blade' : 'Replica';
+        const col2 = isDiecut ? 'Blade Shot' : 'Rebuyoff';
+        const replicaTabName = isDiecut ? 'Blade Shots Trend' : 'Replica Shots Trend';
+        const replicaSearchPlaceholder = isDiecut ? 'Nhập Blade Name...' : 'Nhập Sheet ID (VD: 24120O5E055)...';
+        const replicaBtnText = isDiecut ? 'Tìm kiếm Blade' : 'Tìm kiếm Replica';
+
+        return `
+        <div class="process-pane" id="process-pane-${index}">
+            <div class="main-card" style="margin-bottom: 0; flex: 1; display: flex; flex-direction: column;">
+                <div class="stage-title" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--primary);">
+                    <h2 style="font-size: 1.4rem; color: var(--primary); text-transform: uppercase;">Process: ${processName}</h2>
+                    <span id="txt-kpi-date-${index}" style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted); background: rgba(0,0,0,0.05); padding: 0.3rem 0.6rem; border-radius: 4px;">-</span>
+                </div>
+                
+                <!-- Sub Tabs Header -->
+                <div style="display: flex; gap: 1rem; margin-bottom: 1rem; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.5rem; flex: none;">
+                    <button class="sub-tab-btn active" id="btn-trend-${index}" onclick="switchSubTab(${index}, 'trend')">Daily Yield Trend</button>
+                    ${processName.toLowerCase() !== 'demold buyoff' && processName !== 'MVI check UR,OR' ? `<button class="sub-tab-btn" id="btn-timeframe-${index}" onclick="switchSubTab(${index}, 'timeframe')">Biểu đồ Khung giờ</button>` : ''}
+                    <button class="sub-tab-btn" id="btn-recent-${index}" onclick="switchSubTab(${index}, 'recent')">${processName.toLowerCase() === 'demold buyoff' ? '30 Recent Replicas' : (processName === 'MVI check UR,OR' ? 'MVI Person Trend' : '30 Recent Sheets')}</button>
+                    ${processName !== 'MVI check UR,OR' ? `
+                    <button class="sub-tab-btn" id="btn-replica-${index}" onclick="switchSubTab(${index}, 'replica')">${replicaTabName}</button>
+                    <button class="sub-tab-btn" id="btn-summary-${index}" onclick="switchSubTab(${index}, 'summary')">${summaryTabName}</button>
+                    ` : ''}
+                </div>
+                
+                <!-- Sub Tab Content: Daily Yield Trend -->
+                <div class="sub-pane active" id="pane-trend-${index}" style="gap: 1.5rem; align-items: stretch; flex: 1; flex-direction: column;">
+                    ${processName.toLowerCase() !== 'demold buyoff' ? `
+                    <div style="text-align: center; margin-bottom: 0.5rem;">
+                        <h3 style="font-size: 1.5rem; font-weight: 800; color: #1e293b; margin: 0; text-transform: uppercase; letter-spacing: 1px;">IPQC Daily Feedback</h3>
+                    </div>
+                    ` : ''}
+                    <div style="flex: 1; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; position: relative; min-height: 350px;">
+                        <div id="warning-trend-${index}" style="flex: none;"></div>
+                        <div style="flex: 1; position: relative;">
+                            <div id="chart-trend-${index}" style="position: absolute; top:0; left:0; right:0; bottom:0;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                ${processName.toLowerCase() !== 'demold buyoff' && processName !== 'MVI check UR,OR' ? `
+                <!-- Sub Tab Content: Time Frame Trend -->
+                <div class="sub-pane" id="pane-timeframe-${index}" style="gap: 1.5rem; align-items: stretch; flex: 1; flex-direction: column;">
+                    <div style="text-align: center; margin-bottom: 0.5rem;">
+                        <h3 style="font-size: 1.5rem; font-weight: 800; color: #1e293b; margin: 0; text-transform: uppercase; letter-spacing: 1px;">IPQC Daily Feedback</h3>
+                    </div>
+                    <div style="flex: 1; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; position: relative; min-height: 350px;">
+                        <div id="warning-timeframe-${index}" style="flex: none;"></div>
+                        <div style="flex: 1; position: relative;">
+                            <div id="chart-timeframe-${index}" style="position: absolute; top:0; left:0; right:0; bottom:0;"></div>
+                        </div>
+                    </div>
+                </div>
+                ` : ''}
+
+                <!-- Sub Tab Content: 30 Recent Sheets -->
+                <div class="sub-pane" id="pane-recent-${index}" style="gap: 1.5rem; align-items: stretch; flex: 1;">
+                    <div style="flex: 1; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; position: relative; min-height: 350px;">
+                        <div id="warning-recent-sheets-${index}" style="flex: none;"></div>
+                        <div style="flex: 1; position: relative;">
+                            ${processName === 'MVI check UR,OR' ? `
+                            <div style="display: flex; gap: 1.5rem; height: 100%;">
+                                <div style="flex: 1; display: flex; flex-direction: column; background: #fff; border-radius: 0.5rem; padding: 1rem; border: 1px solid var(--glass-border);">
+                                    <h4 style="text-align: center; color: #1e293b; margin-bottom: 0.5rem;">MVI Check UR Trend</h4>
+                                    <div style="flex: 1; position: relative;"><div id="chart-mvi-ur-${index}" style="position: absolute; top:0; left:0; right:0; bottom:0;"></div></div>
+                                </div>
+                                <div style="flex: 1; display: flex; flex-direction: column; background: #fff; border-radius: 0.5rem; padding: 1rem; border: 1px solid var(--glass-border);">
+                                    <h4 style="text-align: center; color: #1e293b; margin-bottom: 0.5rem;">MVI Check OR Trend</h4>
+                                    <div style="flex: 1; position: relative;"><div id="chart-mvi-or-${index}" style="position: absolute; top:0; left:0; right:0; bottom:0;"></div></div>
+                                </div>
+                            </div>
+                            ` : `<div id="chart-recent-sheets-${index}" style="position: absolute; top:0; left:0; right:0; bottom:0;"></div>`}
+                        </div>
+                    </div>
+                </div>
+
+                ${processName !== 'MVI check UR,OR' ? `
+                <!-- Sub Tab Content: Replica Shots Trend -->
+                <div class="sub-pane" id="pane-replica-${index}" style="gap: 1.5rem; align-items: stretch; flex: 1; flex-direction: column;">
+                    <!-- Search Bar -->
+                    <div style="display: flex; gap: 1rem; align-items: center; padding: 1rem; background: var(--glass); border: 1px solid var(--glass-border); border-radius: 0.5rem; flex: none;">
+                        <input type="text" id="replica-search-${index}" placeholder="${replicaSearchPlaceholder}" style="flex: 1; padding: 0.6rem 1rem; border: 1px solid #cbd5e1; border-radius: 0.5rem; font-size: 1rem;">
+                        <button onclick="searchReplica(${index}, '${processName}')" style="padding: 0.6rem 1.5rem; background: var(--primary); color: white; border: none; border-radius: 0.5rem; cursor: pointer; font-weight: 600; font-size: 1rem;">
+                            <i class="fa-solid fa-search" style="margin-right: 0.5rem;"></i> ${replicaBtnText}
+                        </button>
+                    </div>
+
+                    <div style="flex: 1; display: flex; gap: 1.5rem; min-height: 0;">
+                        <!-- Chart 1: Shots Trend -->
+                        <div style="flex: 1; display: flex; flex-direction: column; position: relative; min-width: 0; background: #fff; border-radius: 0.5rem; padding: 1rem; border: 1px solid var(--glass-border);">
+                            <h4 id="replica-title-${index}" style="text-align: center; margin-bottom: 0.5rem; color: #1e293b; text-transform: uppercase;">Biểu đồ Shots Trend</h4>
+                            <div id="warning-replica-${index}" style="flex: none;"></div>
+                            <div style="flex: 1; position: relative; min-height: 400px;">
+                                <div id="chart-replica-${index}" style="position: absolute; top:0; left:0; right:0; bottom:0;"></div>
+                            </div>
+                        </div>
+
+                        <!-- Chart 2: Defect Map (7x9) -->
+                        <div style="flex: 1; display: flex; flex-direction: column; position: relative; min-width: 0; background: #fff; border-radius: 0.5rem; padding: 1rem; border: 1px solid var(--glass-border); align-items: center;">
+                            <h4 style="text-align: center; margin-bottom: 0.5rem; color: #1e293b; text-transform: uppercase;">Bản đồ Lỗi 7x9</h4>
+                            <div id="heatmap-replica-${index}" style="flex: 1; width: 100%; display: flex; justify-content: center; align-items: center;">
+                                <div style="color: #94a3b8; font-style: italic;">Vui lòng nhập Sheet ID để xem bản đồ</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sub Tab Content: Blade/Replica Summary -->
+                <div class="sub-pane" id="pane-summary-${index}" style="gap: 1.5rem; align-items: stretch; flex: 1; flex-direction: column; overflow-y: auto;">
+                    <div style="flex: 1; background: #fff; border: 1px solid var(--glass-border); border-radius: 0.5rem; padding: 1.5rem;">
+                        <h3 style="text-align: center; margin-bottom: 1.5rem; color: #1e293b; text-transform: uppercase;">${summaryH4}</h3>
+                        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem;">
+                            <thead>
+                                <tr style="border-bottom: 2px solid #e2e8f0; color: #64748b;">
+                                    <th style="padding: 0.75rem 0.5rem; width: 12%;">Ngày</th>
+                                    <th style="padding: 0.75rem 0.5rem; width: 12%;">${col1}</th>
+                                    <th style="padding: 0.75rem 0.5rem; width: 10%;">${col2}</th>
+                                    <th style="padding: 0.75rem 0.5rem; width: 12%;">Tổng Sample</th>
+                                    <th style="padding: 0.75rem 0.5rem; width: 12%;">Tổng Lỗi</th>
+                                    <th style="padding: 0.75rem 0.5rem; width: 15%;">Removed at MVI</th>
+                                    <th style="padding: 0.75rem 0.5rem; width: 12%;">Tỷ lệ lỗi (%)</th>
+                                    <th style="padding: 0.75rem 0.5rem; width: 8%;">Target (%)</th>
+                                    <th style="padding: 0.75rem 0.5rem; width: 7%;">Đánh giá</th>
+                                </tr>
+                            </thead>
+                            <tbody id="summary-table-body-${index}">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                ` : ''}
+            </div>
+        </div>
+        `;
+    }
+
+    async function loadData() {
+        const container = document.getElementById('dashboard-container');
+        const tabsHeader = document.getElementById('tabs-header');
+        
+        container.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--text-muted);">Loading data...</div>';
+        tabsHeader.innerHTML = '';
+
+        const baseParams = {
+            start_date: document.getElementById('start-d').value,
+            end_date: document.getElementById('end-d').value,
+            shift: document.getElementById('shift-s').value,
+            lenh: document.getElementById('lenh-s').value
+        };
+        
+        let processesToRender = [];
+        const selectedProc = document.getElementById('proc-s').value;
+        if (selectedProc) {
+            processesToRender = [selectedProc];
+        } else {
+            processesToRender = allProcesses;
+        }
+
+        if (processesToRender.length === 0) {
+            container.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--danger);">No processes found. Please upload data first.</div>';
+            return;
+        }
+
+        container.innerHTML = '';
+        
+        let displayDate = 'All Time';
+        if (baseParams.start_date && baseParams.end_date) {
+            const formatD = d => { const p = d.split('-'); return p.length === 3 ? `${p[1]}/${p[2]}/${p[0]}` : d; };
+            if (baseParams.start_date === baseParams.end_date) {
+                displayDate = formatD(baseParams.start_date);
+            } else {
+                displayDate = formatD(baseParams.start_date) + ' - ' + formatD(baseParams.end_date);
+            }
+        }
+
+        // Generate tabs and container logic
+        for (let i = 0; i < processesToRender.length; i++) {
+            const proc = processesToRender[i];
+            // Add option
+            tabsHeader.innerHTML += `<option value="${i}">${proc}</option>`;
+            // Add content pane
+            container.innerHTML += createDashboardCardHTML(proc, i);
+        }
+
+        for (let i = 0; i < processesToRender.length; i++) {
+            const proc = processesToRender[i];
+            const p = new URLSearchParams({...baseParams, process: proc}).toString();
+
+            try {
+                const [rSum, rTrend, rTimeframe, rRecent, rReplica] = await Promise.all([
+                    fetch(`/api/ipqc/report/summary?${p}`), 
+                    fetch(`/api/ipqc/report/yield-trend?${p}`),
+                    fetch(`/api/ipqc/report/timeframe-trend?${p}`),
+                    fetch(`/api/ipqc/report/recent-sheets-trend?${p}`),
+                    fetch(`/api/ipqc/report/replica-trend?${p}`)
+                ]);
+
+                const s = await rSum.json();
+                const tData = await rTrend.json();
+                const tfData = await rTimeframe.json();
+                const rData = await rRecent.json();
+                const repData = await rReplica.json();
+                
+                document.getElementById(`txt-kpi-date-${i}`).innerText = displayDate;
+
+                drawTrend(tData, `#chart-trend-${i}`, i, proc);
+                if (proc !== 'MVI check UR,OR' && proc.toLowerCase() !== 'demold buyoff') {
+                    drawTimeFrameTrend(tfData, `#chart-timeframe-${i}`, i, proc);
+                }
+                
+                if (proc === 'MVI check UR,OR') {
+                    drawMviPersonTrend(rData, i, proc);
+                } else {
+                    drawRecentSheetsTrend(rData, `#chart-recent-sheets-${i}`, i, proc);
+                }
+                
+                if (proc !== 'MVI check UR,OR') {
+                    window.repDataStore = window.repDataStore || {};
+                    window.repDataStore[i] = repData;
+                    drawReplicaEmptyState(i);
+                    drawReplicaSummary(repData, i, proc);
+                }
+            } catch (e) { console.error(e); }
+        }
+        
+        // Select first tab by default
+        switchTab(0);
+    }
+
+    const DISTINCT_COLORS = [
+        '#3b82f6', '#ef4444', '#22c55e', '#f59e0b', '#8b5cf6', 
+        '#ec4899', '#06b6d4', '#84cc16', '#14b8a6', '#d946ef', 
+        '#f43f5e', '#eab308', '#64748b', '#0ea5e9', '#10b981',
+        '#7c3aed', '#b91c1c', '#047857', '#b45309', '#1d4ed8'
+    ];
+
+    function drawTrend(d, selector, index, processName) {
+        if (!d || !d.length) return;
+        const id = 'trend-' + index;
+        resetChart(id, selector);
+        
+        let series = [];
+        let seriesColors = [];
+        let categories = [];
+        
+        if (processName === 'MVI check UR,OR') {
+            // Group by date
+            const byDate = {};
+            d.forEach(x => {
+                const dt = x.date;
+                if (!byDate[dt]) byDate[dt] = { ur: 0, or: 0 };
+                const isUR = x.cong_doan && x.cong_doan.toLowerCase().includes('ur');
+                const isOR = x.cong_doan && x.cong_doan.toLowerCase().includes('or');
+                const ngRate = x.total_input > 0 ? (x.total_defects / x.total_input * 100) : 0;
+                if (isUR) byDate[dt].ur = ngRate;
+                if (isOR) byDate[dt].or = ngRate;
+            });
+            categories = Object.keys(byDate);
+            series = [
+                { name: 'UR NG%', type: 'column', data: categories.map(c => +(byDate[c].ur).toFixed(2)) },
+                { name: 'OR NG%', type: 'column', data: categories.map(c => +(byDate[c].or).toFixed(2)) }
+            ];
+            seriesColors = ['#3b82f6', '#f59e0b'];
+        } else {
+            const defectTypes = new Set();
+            d.forEach(x => {
+                if (x.defects) {
+                    Object.keys(x.defects).forEach(k => {
+                        if (k !== 'Lỗi cố định' && k !== 'Lỗi không cố định') defectTypes.add(k);
+                    });
+                }
+            });
+            const defectKeys = Array.from(defectTypes);
+
+            seriesColors = DISTINCT_COLORS.slice(0, defectKeys.length);
+            seriesColors.push('#ea580c'); // orange line chart
+
+            defectKeys.forEach(k => {
+                series.push({
+                    name: k,
+                    type: 'column',
+                    data: d.map(x => x.total_input > 0 ? +((x.defects[k] || 0) / x.total_input * 100).toFixed(2) : 0)
+                });
+            });
+
+            series.push({
+                name: '% NG trend',
+                type: 'line',
+                data: d.map(x => x.total_input > 0 ? +(x.total_defects / x.total_input * 100).toFixed(2) : 0)
+            });
+            categories = d.map(x => x.date);
+        }
+
+
+
+        let target = null;
+        if (processName.toLowerCase() === 'demold' || processName.toLowerCase() === 'demold buyoff') {
+            target = processName.toLowerCase() === 'demold buyoff' ? 6.5 : 10;
+        } else if (processName.toLowerCase().includes('diecut_2')) {
+            target = 15;
+        }
+
+        let annotations = { yaxis: [] };
+        const warnDiv = document.getElementById(`warning-trend-${index}`);
+        if (target !== null) {
+            const overLimit = d.filter(x => (x.total_input > 0 ? (x.total_defects / x.total_input * 100) : 0) > target);
+            if (warnDiv) {
+                if (overLimit.length > 0) {
+                    warnDiv.innerHTML = `<div style="background: #fee2e2; color: #b91c1c; padding: 0.5rem; margin-bottom: 0.5rem; border-radius: 0.5rem; font-size: 0.85rem; text-align: center; border: 1px solid #fca5a5; font-weight: 600;"><i class="fa-solid fa-triangle-exclamation"></i> CẢNH BÁO: Có ${overLimit.length} ngày lỗi vượt mức Target NG (${target}%)!</div>`;
+                } else { warnDiv.innerHTML = ''; }
+            }
+            annotations.yaxis.push({
+                y: target, borderColor: '#ef4444', strokeDashArray: 4, borderWidth: 2,
+                label: { 
+                    borderColor: 'transparent', position: 'left', offsetX: -5, offsetY: -10, textAnchor: 'end',
+                    style: { color: '#ef4444', background: 'transparent', fontSize: '11px', fontWeight: 600 }, 
+                    text: `UCL ${target}%` 
+                }
+            });
+        }
+
+        chartMap[id] = new ApexCharts(document.querySelector(selector), {
+            series: series,
+            colors: seriesColors,
+            annotations: annotations,
+            chart: { height: '100%', type: 'line', stacked: processName !== 'MVI check UR,OR', toolbar: { show: false }, foreColor: '#94a3b8' },
+            stroke: { 
+                width: series.map(s => s.type === 'line' ? 2 : 0),
+                dashArray: series.map(s => s.type === 'line' ? 4 : 0) 
+            },
+            plotOptions: { 
+                bar: { 
+                    columnWidth: '40%',
+                    dataLabels: { position: 'center' }
+                } 
+            },
+            xaxis: { categories: categories, labels: { rotate: -45, rotateAlways: true } },
+            grid: { show: false, padding: { top: 10, bottom: 0, right: 30, left: 10 } },
+            legend: { 
+                show: true, 
+                position: 'right', 
+                offsetY: 40,
+                markers: { radius: 12 }
+            },
+            dataLabels: { 
+                enabled: true,
+                enabledOnSeries: processName === 'MVI check UR,OR' ? [0, 1] : [series.length - 1],
+                formatter: function (val) { return val + '%'; },
+                offsetY: -10,
+                style: { fontSize: '11px', colors: ['#c2410c'] },
+                background: { enabled: false }
+            },
+            yaxis: [
+                { 
+                    title: { text: 'NG Rate %' }, 
+                    labels: { formatter: (val) => val.toFixed(2) + '%' },
+                    min: 0,
+                    max: function(max) { return target && max <= target ? target * 1.2 : max * 1.2; }
+                }
+            ]
+        });
+        chartMap[id].render();
+    }
+
+    function drawTimeFrameTrend(d, selector, index, processName) {
+        if (!d || !d.length) {
+            document.querySelector(selector).innerHTML = '<div style="text-align: center; color: #94a3b8; padding-top: 50px;">No time frame data available.</div>';
+            return;
+        }
+        const id = 'timeframe-' + index;
+        resetChart(id, selector);
+        
+        const defectTypes = new Set();
+        d.forEach(x => {
+            if (x.defects) {
+                Object.keys(x.defects).forEach(k => {
+                    if (k !== 'Lỗi cố định' && k !== 'Lỗi không cố định') defectTypes.add(k);
+                });
+            }
+        });
+        const defectKeys = Array.from(defectTypes);
+
+        let seriesColors = DISTINCT_COLORS.slice(0, defectKeys.length);
+        seriesColors.push('#ea580c'); // orange line chart
+
+        let series = [];
+        defectKeys.forEach(k => {
+            series.push({
+                name: k,
+                type: 'column',
+                data: d.map(x => x.total_input > 0 ? +((x.defects[k] || 0) / x.total_input * 100).toFixed(2) : 0)
+            });
+        });
+
+        series.push({
+            name: '% NG trend',
+            type: 'line',
+            data: d.map(x => x.total_input > 0 ? +(x.total_defects / x.total_input * 100).toFixed(2) : 0)
+        });
+
+        let target = null;
+        if (processName.toLowerCase() === 'demold' || processName.toLowerCase() === 'demold buyoff') {
+            target = processName.toLowerCase() === 'demold buyoff' ? 6.5 : 10;
+        } else if (processName.toLowerCase().includes('diecut_2')) {
+            target = 15;
+        }
+
+        let annotations = { yaxis: [] };
+        if (target !== null) {
+            annotations.yaxis.push({
+                y: target, borderColor: '#ef4444', strokeDashArray: 4, borderWidth: 2,
+                label: { 
+                    borderColor: 'transparent', position: 'left', offsetX: -5, offsetY: -10, textAnchor: 'end',
+                    style: { color: '#ef4444', background: 'transparent', fontSize: '11px', fontWeight: 600 }, 
+                    text: `UCL ${target}%` 
+                }
+            });
+        }
+
+        chartMap[id] = new ApexCharts(document.querySelector(selector), {
+            series: series,
+            colors: seriesColors,
+            annotations: annotations,
+            chart: { height: '100%', type: 'line', stacked: true, toolbar: { show: false }, foreColor: '#94a3b8' },
+            stroke: { 
+                width: series.map(s => s.type === 'line' ? 2 : 0),
+                dashArray: series.map(s => s.type === 'line' ? 4 : 0) 
+            },
+            plotOptions: { 
+                bar: { 
+                    columnWidth: '40%',
+                    dataLabels: { position: 'center' }
+                } 
+            },
+            xaxis: { 
+                categories: d.map(x => {
+                    let parts = x.date.split(' - ');
+                    if (parts.length === 3) {
+                        let dStr = parts[0].substring(5).replace('-', '/');
+                        return [dStr, parts[2]];
+                    }
+                    return x.date;
+                }), 
+                labels: { rotate: 0, style: { fontSize: '10px' } } 
+            },
+            grid: { show: false, padding: { top: 10, bottom: 0, right: 30, left: 10 } },
+            legend: { 
+                show: true, 
+                position: 'right', 
+                offsetY: 40,
+                markers: { radius: 12 }
+            },
+            dataLabels: { 
+                enabled: true,
+                enabledOnSeries: [series.length - 1],
+                formatter: function (val) {
+                    return val + '%';
+                },
+                offsetY: -10,
+                style: { fontSize: '11px', colors: ['#c2410c'] },
+                background: { enabled: false }
+            },
+            yaxis: [
+                { 
+                    title: { text: 'NG Rate %' }, 
+                    labels: { formatter: (val) => val.toFixed(2) + '%' },
+                    min: 0,
+                    max: function(max) { return target && max <= target ? target * 1.2 : max * 1.2; }
+                }
+            ]
+        });
+        chartMap[id].render();
+    }
+
+    function drawRecentSheetsTrend(d, selector, index, processName) {
+        if (!d || !d.length) {
+            document.querySelector(selector).innerHTML = '<div style="text-align: center; color: #94a3b8; padding-top: 50px;">No recent sheets available.</div>';
+            return;
+        }
+        const id = 'recent-sheets-' + index;
+        resetChart(id, selector);
+        
+        const defectTypes = new Set();
+        d.forEach(x => {
+            if (x.defects) {
+                Object.keys(x.defects).forEach(k => {
+                    if (k !== 'Lỗi cố định' && k !== 'Lỗi không cố định') defectTypes.add(k);
+                });
+            }
+        });
+        const defectKeys = Array.from(defectTypes);
+
+        let seriesColors = DISTINCT_COLORS.slice(0, defectKeys.length);
+        seriesColors.push('#ea580c'); // orange line chart
+
+        let series = [];
+        defectKeys.forEach(k => {
+            series.push({
+                name: k,
+                type: 'column',
+                data: d.map(x => x.total_input > 0 ? +((x.defects[k] || 0) / x.total_input * 100).toFixed(2) : 0)
+            });
+        });
+
+        series.push({
+            name: '% NG trend',
+            type: 'line',
+            data: d.map(x => x.total_input > 0 ? +(x.total_defects / x.total_input * 100).toFixed(2) : 0)
+        });
+
+        let target = null;
+        if (processName.toLowerCase() === 'demold' || processName.toLowerCase() === 'demold buyoff') {
+            target = processName.toLowerCase() === 'demold buyoff' ? 6.5 : 10;
+        } else if (processName.toLowerCase().includes('diecut_2')) {
+            target = 15;
+        }
+
+        let annotations = { yaxis: [] };
+        const warnDiv = document.getElementById(`warning-recent-sheets-${index}`);
+        if (target !== null) {
+            const overLimit = d.filter(x => (x.total_input > 0 ? (x.total_defects / x.total_input * 100) : 0) > target);
+            if (warnDiv) {
+                if (overLimit.length > 0) {
+                    warnDiv.innerHTML = `<div style="background: #fee2e2; color: #b91c1c; padding: 0.5rem; margin-bottom: 0.5rem; border-radius: 0.5rem; font-size: 0.85rem; text-align: center; border: 1px solid #fca5a5; font-weight: 600;"><i class="fa-solid fa-triangle-exclamation"></i> CẢNH BÁO: Có ${overLimit.length} lô hàng vượt mức Target NG (${target}%)!</div>`;
+                } else { warnDiv.innerHTML = ''; }
+            }
+            annotations.yaxis.push({
+                y: target, borderColor: '#ef4444', strokeDashArray: 4, borderWidth: 2,
+                label: { 
+                    borderColor: 'transparent', position: 'left', offsetX: -5, offsetY: -10, textAnchor: 'end',
+                    style: { color: '#ef4444', background: 'transparent', fontSize: '11px', fontWeight: 600 }, 
+                    text: `UCL ${target}%` 
+                }
+            });
+        }
+
+        chartMap[id] = new ApexCharts(document.querySelector(selector), {
+            series: series,
+            colors: seriesColors,
+            annotations: annotations,
+            chart: { height: '100%', type: 'line', stacked: true, toolbar: { show: false }, foreColor: '#94a3b8' },
+            stroke: { 
+                width: series.map(s => s.type === 'line' ? 2 : 0),
+                dashArray: series.map(s => s.type === 'line' ? 4 : 0) 
+            },
+            plotOptions: { 
+                bar: { 
+                    columnWidth: '40%',
+                    dataLabels: { position: 'center' }
+                } 
+            },
+            xaxis: { 
+                categories: processName.toLowerCase().includes('diecut') 
+                    ? d.map(x => {
+                        let dStr = x.date;
+                        if (dStr && dStr.includes('-')) {
+                            let p = dStr.split('-');
+                            if (p.length === 3) {
+                                const ms = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+                                dStr = p[2] + '-' + ms[parseInt(p[1])-1];
+                            }
+                        }
+                        return [dStr, x.sheet_id, `Blade: ${x.blade_name || '-'}`, `Shot: ${x.shot_blade || '-'}`];
+                    }) 
+                    : d.map(x => {
+                        let dStr = x.date;
+                        if (dStr && dStr.includes('-')) {
+                            let p = dStr.split('-');
+                            if (p.length === 3) {
+                                const ms = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+                                dStr = p[2] + '-' + ms[parseInt(p[1])-1];
+                            }
+                        }
+                        return [dStr, x.sheet_id];
+                    }), 
+                labels: { rotate: -45, rotateAlways: true, trim: false, maxHeight: 180, style: { fontSize: '10px' } } 
+            },
+            grid: { show: false, padding: { top: 10, bottom: 0, right: 30, left: 10 } },
+            legend: { 
+                show: true, 
+                position: 'right', 
+                offsetY: 40,
+                markers: { radius: 12 }
+            },
+            dataLabels: { 
+                enabled: true,
+                enabledOnSeries: [series.length - 1],
+                formatter: function (val) { return val + '%'; },
+                offsetY: -10,
+                style: { fontSize: '11px', colors: ['#c2410c'] },
+                background: { enabled: false }
+            },
+            yaxis: [
+                { 
+                    title: { text: 'NG Rate %' }, 
+                    labels: { formatter: (val) => val.toFixed(2) + '%' },
+                    min: 0,
+                    max: function(max) { return target && max <= target ? target * 1.2 : max * 1.2; }
+                }
+            ]
+        });
+        chartMap[id].render();
+    }
+
+    function drawMviPersonTrend(d, index, processName) {
+        if (!d || !d.length) return;
+        
+        const renderMviChart = (typeStr, selectorId, color, target, showLegend) => {
+            const map = {};
+            d.forEach(x => {
+                if (x.cong_doan && x.cong_doan.toLowerCase().includes(typeStr)) {
+                    let p = x.mvi_person || 'Unknown';
+                    let dt = x.date || '';
+                    if (dt.includes(' - ')) dt = dt.split(' - ')[0];
+                    let key = dt + '||' + p;
+                    if (!map[key]) map[key] = { input: 0, defects: 0, date: dt, person: p, defectCounts: {} };
+                    map[key].input += x.total_input;
+                    map[key].defects += x.total_defects;
+                    if (x.defects) {
+                        for (let k in x.defects) {
+                            if (k !== 'Lỗi cố định' && k !== 'Lỗi không cố định') {
+                                map[key].defectCounts[k] = (map[key].defectCounts[k] || 0) + x.defects[k];
+                            }
+                        }
+                    }
+                }
+            });
+            const list = Object.values(map);
+            list.sort((a,b) => a.date.localeCompare(b.date)); // Sort chronologically
+
+            const categories = list.map(x => [x.date, x.person]);
+
+            resetChart(selectorId, `#${selectorId}`);
+            if (list.length === 0) {
+                document.querySelector(`#${selectorId}`).innerHTML = `<div style="text-align: center; color: #94a3b8; padding-top: 50px;">No data for ${typeStr.toUpperCase()}</div>`;
+                return;
+            }
+
+            const defectTypes = new Set();
+            list.forEach(item => {
+                Object.keys(item.defectCounts).forEach(k => defectTypes.add(k));
+            });
+            const defectKeys = Array.from(defectTypes);
+
+            let seriesColors = DISTINCT_COLORS.slice(0, defectKeys.length);
+            seriesColors.push('#ea580c'); // orange line chart
+
+            let series = [];
+            defectKeys.forEach(k => {
+                series.push({
+                    name: k,
+                    type: 'column',
+                    data: list.map(x => x.input > 0 ? +((x.defectCounts[k] || 0) / x.input * 100).toFixed(2) : 0)
+                });
+            });
+
+            series.push({
+                name: '% NG trend',
+                type: 'line',
+                data: list.map(x => x.input > 0 ? +(x.defects / x.input * 100).toFixed(2) : 0)
+            });
+
+            let annotations = { yaxis: [] };
+            annotations.yaxis.push({
+                y: target, borderColor: '#ef4444', strokeDashArray: 4, borderWidth: 2,
+                label: { 
+                    borderColor: 'transparent', position: 'left', offsetX: -5, offsetY: -10, textAnchor: 'end',
+                    style: { color: '#ef4444', background: 'transparent', fontSize: '11px', fontWeight: 600 }, 
+                    text: `UCL ${target}%` 
+                }
+            });
+
+            chartMap[selectorId] = new ApexCharts(document.querySelector(`#${selectorId}`), {
+                series: series,
+                colors: seriesColors,
+                annotations: annotations,
+                chart: { height: '100%', type: 'line', stacked: true, toolbar: { show: false }, foreColor: '#94a3b8' },
+                stroke: { 
+                    width: series.map(s => s.type === 'line' ? 2 : 0),
+                    dashArray: series.map(s => s.type === 'line' ? 4 : 0) 
+                },
+                plotOptions: { 
+                    bar: { 
+                        columnWidth: '40%',
+                        dataLabels: { position: 'center' }
+                    } 
+                },
+                xaxis: { categories: categories, labels: { style: { fontSize: '10px' } } },
+                grid: { show: false, padding: { top: 10, bottom: 0, right: 30, left: 10 } },
+                legend: { 
+                    show: showLegend, 
+                    position: 'right', 
+                    offsetY: 40,
+                    markers: { radius: 12 }
+                },
+                dataLabels: { 
+                    enabled: true,
+                    enabledOnSeries: [series.length - 1],
+                    formatter: function (val) { return val + '%'; },
+                    offsetY: -10,
+                    style: { fontSize: '11px', colors: ['#c2410c'] },
+                    background: { enabled: false }
+                },
+                yaxis: { 
+                    title: { text: 'NG Rate %' }, 
+                    labels: { formatter: (val) => val.toFixed(2) + '%' },
+                    min: 0,
+                    max: function(max) { return max * 1.2; }
+                }
+            });
+            chartMap[selectorId].render();
+        };
+
+        renderMviChart('ur', `chart-mvi-ur-${index}`, '#3b82f6', 0, false);
+        renderMviChart('or', `chart-mvi-or-${index}`, '#f59e0b', 3, true);
+    }
+
+    function drawReplicaEmptyState(index) {
+        const chartId = 'replica-' + index;
+        if (chartMap[chartId]) {
+            chartMap[chartId].destroy();
+            delete chartMap[chartId];
+        }
+        document.querySelector(`#chart-replica-${index}`).innerHTML = '';
+        document.getElementById(`heatmap-replica-${index}`).innerHTML = '<div style="color: #94a3b8; font-style: italic;">Vui lòng nhập Sheet ID để xem bản đồ</div>';
+        document.getElementById(`replica-title-${index}`).innerText = 'Biểu đồ Shots Trend';
+        const warnDiv = document.getElementById(`warning-replica-${index}`);
+        if(warnDiv) warnDiv.innerHTML = '';
+    }
+
+    function searchReplica(index, processName) {
+        const searchInput = document.getElementById(`replica-search-${index}`).value.trim();
+        if (!searchInput) {
+            alert('Vui lòng nhập Sheet ID hoặc mã Replica!');
+            return;
+        }
+
+        let replicaCode = searchInput;
+        const isDiecut = processName.toLowerCase().includes('diecut');
+        if (isDiecut) {
+            replicaCode = searchInput;
+        } else if (processName.toLowerCase() === 'demold') {
+            if (searchInput.length >= 9) {
+                replicaCode = searchInput.substring(5, 9);
+            }
+        } else {
+            if (searchInput.length >= 13) {
+                replicaCode = searchInput.substring(0, 13);
+            }
+        }
+
+        const titlePrefix = isDiecut ? 'Biểu đồ Shots - Blade:' : 'Biểu đồ Shots - Replica:';
+        document.getElementById(`replica-title-${index}`).innerText = `${titlePrefix} ${replicaCode}`;
+
+        const allRepData = window.repDataStore ? (window.repDataStore[index] || []) : [];
+        const filteredData = allRepData.filter(d => d.replica === replicaCode);
+
+        drawReplicaTrendChart(filteredData, `#chart-replica-${index}`, index, processName, replicaCode);
+        drawReplicaDefectMap(filteredData, `heatmap-replica-${index}`);
+        
+        // Trigger resize so ApexCharts adjusts its height to match the expanded flex container
+        setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+    }
+
+    function drawReplicaTrendChart(d, selector, index, processName, replicaCode) {
+        const id = 'replica-' + index;
+        resetChart(id, selector);
+
+        if (!d || !d.length) {
+            document.querySelector(selector).innerHTML = '<div style="text-align: center; color: #94a3b8; padding-top: 50px;">Không có dữ liệu cho Replica này.</div>';
+            return;
+        }
+
+        const isDiecut = processName.toLowerCase().includes('diecut');
+        d.sort((a, b) => a.shot.localeCompare(b.shot, undefined, {numeric: true}));
+        const shots = d.map(x => x.shot);
+        
+        const defectTypes = new Set();
+        d.forEach(x => {
+            if (x.defects) {
+                Object.keys(x.defects).forEach(k => {
+                    if (k !== 'Lỗi cố định' && k !== 'Lỗi không cố định') defectTypes.add(k);
+                });
+            }
+        });
+        const defectKeys = Array.from(defectTypes);
+
+        let seriesColors = DISTINCT_COLORS.slice(0, defectKeys.length);
+        seriesColors.push('#ea580c'); // orange line chart
+
+        let series = [];
+        defectKeys.forEach(k => {
+            series.push({
+                name: k,
+                type: 'column',
+                data: d.map(x => x.total_input > 0 ? +((x.defects[k] || 0) / x.total_input * 100).toFixed(2) : 0)
+            });
+        });
+
+        series.push({
+            name: '% NG trend',
+            type: 'line',
+            data: d.map(x => x.total_input > 0 ? +(x.total_defects / x.total_input * 100).toFixed(2) : 0)
+        });
+
+        let annotations = { yaxis: [] };
+        const warnDiv = document.getElementById(`warning-replica-${index}`);
+        let target = null;
+
+        if (processName.toLowerCase() === 'demold' || processName.toLowerCase() === 'demold buyoff') {
+            target = processName.toLowerCase() === 'demold buyoff' ? 6.5 : 10;
+        } else if (processName.toLowerCase().includes('diecut_2')) {
+            target = 15;
+        }
+
+        if (target !== null) {
+            const overLimit = d.filter(x => (x.total_input > 0 ? (x.total_defects / x.total_input * 100) : 0) > target);
+            if (warnDiv) {
+                if (overLimit.length > 0) {
+                    warnDiv.innerHTML = `<div style="background: #fee2e2; color: #b91c1c; padding: 0.5rem; margin-bottom: 0.5rem; border-radius: 0.5rem; font-size: 0.85rem; text-align: center; border: 1px solid #fca5a5; font-weight: 600;"><i class="fa-solid fa-triangle-exclamation"></i> CẢNH BÁO: Có ${overLimit.length} shot vượt mức Target NG (${target}%)!</div>`;
+                } else { warnDiv.innerHTML = ''; }
+            }
+            annotations.yaxis.push({
+                y: target, borderColor: '#ef4444', strokeDashArray: 4, borderWidth: 2,
+                label: { 
+                    borderColor: 'transparent', position: 'left', offsetX: -5, offsetY: -10, textAnchor: 'end',
+                    style: { color: '#ef4444', background: 'transparent', fontSize: '11px', fontWeight: 600 }, 
+                    text: `UCL ${target}%` 
+                }
+            });
+        }
+
+        chartMap[id] = new ApexCharts(document.querySelector(selector), {
+            series: series,
+            colors: seriesColors,
+            annotations: annotations,
+            chart: { height: '100%', type: 'line', stacked: true, toolbar: { show: true }, foreColor: '#94a3b8' },
+            stroke: { 
+                width: series.map(s => s.type === 'line' ? 2 : 0),
+                dashArray: series.map(s => s.type === 'line' ? 4 : 0) 
+            },
+            plotOptions: { 
+                bar: { 
+                    columnWidth: '40%',
+                    dataLabels: { position: 'center' }
+                } 
+            },
+            xaxis: { 
+                categories: shots, 
+                title: { text: 'Shot' }
+            },
+            yaxis: [
+                { 
+                    title: { text: 'NG Rate %' }, 
+                    labels: { formatter: (val) => val.toFixed(2) + '%' },
+                    min: 0,
+                    max: function(max) { return target && max <= target ? target * 1.2 : max * 1.2; }
+                }
+            ],
+            grid: { show: false, strokeDashArray: 4, padding: { top: 10, bottom: 0, right: 30, left: 10 } },
+            legend: { 
+                show: true, 
+                position: 'right', 
+                offsetY: 40,
+                markers: { radius: 12 }
+            },
+            dataLabels: { 
+                enabled: true,
+                enabledOnSeries: [series.length - 1],
+                formatter: function (val) { return val + '%'; },
+                offsetY: -10,
+                style: { fontSize: '11px', colors: ['#c2410c'] },
+                background: { enabled: false }
+            }
+        });
+        chartMap[id].render();
+    }
+
+    function drawReplicaDefectMap(d, containerId) {
+        const container = document.getElementById(containerId);
+        if (!d || !d.length) {
+            container.innerHTML = '<div style="color: #94a3b8; font-style: italic;">Không có dữ liệu cho Replica này.</div>';
+            return;
+        }
+
+        const defectMap = {};
+        d.forEach(row => {
+            if (row.defect_positions) {
+                for (const [pos, count] of Object.entries(row.defect_positions)) {
+                    defectMap[pos] = (defectMap[pos] || 0) + count;
+                }
+            }
+        });
+
+        const cols = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+        let html = '<div class="replica-grid">';
+        for (let r = 1; r <= 9; r++) {
+            for (let c of cols) {
+                const cellId = c + r;
+                const count = defectMap[cellId] || 0;
+                
+                let bgColor = '#f87171'; // default light red matching user's image empty state
+                let textColor = '#1e293b'; // dark text for light bg
+                let idColor = '#475569';
+                
+                if (count > 0) {
+                    if (count < 2) { bgColor = '#fca5a5'; }
+                    else if (count < 10) { bgColor = '#ef4444'; textColor = '#fff'; idColor = '#f8fafc'; }
+                    else { bgColor = '#dc2626'; textColor = '#fff'; idColor = '#f8fafc'; }
+                } else {
+                    bgColor = '#fecaca'; // Very light pinkish for 0
+                }
+                
+                html += `
+                <div class="replica-cell" style="background: ${bgColor}; color: ${textColor};">
+                    <span class="cell-id" style="color: ${idColor};">${cellId}</span>
+                    <span class="cell-value">${count > 0 ? count : 0}</span>
+                </div>`;
+            }
+        }
+        html += '</div>';
+        
+        container.innerHTML = html;
+    }
+
+    function drawReplicaSummary(d, index, processName) {
+        const tbody = document.getElementById(`summary-table-body-${index}`);
+        if (!d || !d.length) {
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #94a3b8; padding: 1rem;">Không có dữ liệu.</td></tr>';
+            return;
+        }
+
+        // Group by date, replica, and rebuyoff (which holds shot_blade for diecut)
+        const aggregated = {};
+        d.forEach(row => {
+            const key = row.date + '_' + row.replica + '_' + (row.rebuyoff || '');
+            if (!aggregated[key]) {
+                aggregated[key] = {
+                    date: row.date,
+                    replica: row.replica,
+                    rebuyoff: row.rebuyoff || '',
+                    total_input: 0,
+                    total_defects: 0,
+                    fixed_defects: 0,
+                    fixed_points: new Set(),
+                    row_index: row.row_index || 0
+                };
+            }
+            aggregated[key].total_input += row.total_input;
+            aggregated[key].total_defects += row.total_defects;
+            if (row.row_index > aggregated[key].row_index) {
+                aggregated[key].row_index = row.row_index;
+            }
+            if (row.defects && row.defects['Lỗi cố định']) {
+                aggregated[key].fixed_defects += row.defects['Lỗi cố định'];
+            }
+            if (row.fixed_defect_positions && row.fixed_defect_positions.length > 0) {
+                row.fixed_defect_positions.forEach(p => aggregated[key].fixed_points.add(p));
+            }
+        });
+
+        let target = null;
+        let isDiecut2 = processName.toLowerCase().includes('diecut_2');
+        if (processName.toLowerCase() === 'demold' || processName.toLowerCase() === 'demold buyoff') {
+            target = processName.toLowerCase() === 'demold buyoff' ? 6.5 : 10;
+        } else if (isDiecut2) {
+            target = 15;
+        }
+
+        const sorted = Object.values(aggregated).sort((a, b) => {
+            return b.row_index - a.row_index;
+        });
+
+        let html = '';
+        sorted.forEach(row => {
+            const defectRate = row.total_input > 0 ? ((row.total_defects / row.total_input) * 100).toFixed(2) : 0;
+            let statusHtml = '-';
+            let defectRateColor = '#1e293b';
+            
+            let isFail = false;
+            let failReason = [];
+
+            if (target !== null) {
+                if (defectRate > target) {
+                    isFail = true;
+                    defectRateColor = '#dc2626';
+                    failReason.push(`Rate > ${target}%`);
+                }
+            }
+            
+            if (isDiecut2 && row.fixed_defects > 3) {
+                isFail = true;
+                failReason.push(`Lỗi C.Đ > 3`);
+            }
+
+            if (target !== null || isDiecut2) {
+                if (isFail) {
+                    statusHtml = `<span style="color: #dc2626; font-weight: bold; background: #fee2e2; padding: 0.2rem 0.5rem; border-radius: 0.2rem;" title="${failReason.join(', ')}">FAIL</span>`;
+                } else {
+                    statusHtml = '<span style="color: #16a34a; font-weight: bold; background: #dcfce3; padding: 0.2rem 0.5rem; border-radius: 0.2rem;">PASS</span>';
+                }
+            }
+            
+            let totalDefectsText = row.total_defects;
+            if (row.fixed_defects > 0) {
+                totalDefectsText += ` <span style="font-size: 0.8rem; color: #dc2626; font-weight: bold;">(C.Định: ${row.fixed_defects})</span>`;
+            }
+
+            let fixedPointsText = '-';
+            if (row.fixed_points.size > 0) {
+                fixedPointsText = Array.from(row.fixed_points).sort().join(', ');
+            }
+
+            html += `
+            <tr style="border-bottom: 1px solid #f1f5f9;">
+                <td style="padding: 0.5rem;">${row.date}</td>
+                <td style="padding: 0.5rem; font-weight: 600; color: #3b82f6;">${row.replica}</td>
+                <td style="padding: 0.5rem; color: #64748b;">${row.rebuyoff}</td>
+                <td style="padding: 0.5rem;">${row.total_input}</td>
+                <td style="padding: 0.5rem;">${totalDefectsText}</td>
+                <td style="padding: 0.5rem; color: #dc2626; font-weight: 600;">${fixedPointsText}</td>
+                <td style="padding: 0.5rem; font-weight: 600; color: ${defectRateColor};">${defectRate}%</td>
+                <td style="padding: 0.5rem; color: #64748b;">${target !== null ? target + '%' : '-'}</td>
+                <td style="padding: 0.5rem;">${statusHtml}</td>
+            </tr>`;
+        });
+        tbody.innerHTML = html;
+    }
+
+    setup();
+</script>
+{% endblock %}
